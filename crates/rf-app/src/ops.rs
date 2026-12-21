@@ -1700,6 +1700,15 @@ impl FolderView {
                 return;
             }
         }
+        // A phone's items (a shell folder, no path): a drop target asks for paths and the phone has
+        // none to give, so the drag did nothing. They are pulled into a temp folder on a thread of
+        // their own first, then dragged as real files that may only be copied - as an FTP server's
+        // are (issue 221).
+        let shell = self.selection_shell();
+        if shell.iter().any(|c| c.fs_path.is_none()) {
+            drag_shell_items_out(shell);
+            return;
+        }
         drag_paths_out(items);
     }
 }
@@ -1743,6 +1752,27 @@ fn drag_ftp_items_out(items: Vec<(String, bool)>) {
                 log::warn!("drag: {e:#}");
             }
         });
+    });
+}
+
+/// [`drag_paths_out`] for a phone's items (a shell folder's, without a path): pulled into a temp folder on a thread of their own
+/// first, then dragged as real files that may only be copied - the copy Ctrl+C makes (`shell_view::copy_to_temp`) and the same
+/// reason as FTP's: a drop target asks for paths, and the phone has none to give, so the drag did nothing (issue 221).
+fn drag_shell_items_out(items: Vec<rf_win::shellfolder::ShellChild>) {
+    #[cfg(windows)]
+    let ui_thread = unsafe {
+        let tid = windows::Win32::System::Threading::GetCurrentThreadId();
+        let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
+        tid
+    };
+    #[cfg(not(windows))]
+    let ui_thread = 0u32;
+    rf_win::dnd::drag_asked();
+    let ready = std::thread::spawn(move || crate::shell_view::copy_to_temp(&items));
+    rf_win::sta::run_drag(move |owner| {
+        if let Err(e) = rf_win::dnd::drag_out_deferred(owner, ui_thread, ready) {
+            log::warn!("drag: {e:#}");
+        }
     });
 }
 

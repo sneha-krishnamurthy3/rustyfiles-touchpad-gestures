@@ -318,7 +318,7 @@ fn delete_once_moved(copies: Vec<PathBuf>, ours: u32, delete_originals: impl FnO
 
 /// Real files for the items: file-system items as they are, the others copied (blocking) into
 /// a new folder under the temp root that `archive_view::clean_temp` clears after two days.
-fn copy_to_temp(items: &[ShellChild]) -> anyhow::Result<Vec<PathBuf>> {
+pub(crate) fn copy_to_temp(items: &[ShellChild]) -> anyhow::Result<Vec<PathBuf>> {
     let mut out: Vec<PathBuf> = items.iter().filter_map(|c| c.fs_path.clone()).collect();
     let virtual_items: Vec<String> = items.iter().filter(|c| c.fs_path.is_none()).map(|c| c.parsing.clone()).collect();
     if virtual_items.is_empty() {
