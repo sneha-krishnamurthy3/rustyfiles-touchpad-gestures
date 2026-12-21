@@ -2777,6 +2777,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     }
     crate::shell::cover::on_settings(cx);
     crate::shell::keylayer::on_settings(cx);
+    sync_touchpad_nav(cx);
     crate::shell::trayhost::on_settings(cx);
     if !taskbar_first {
         crate::shell::taskbar_hide::on_settings(cx);
@@ -2891,6 +2892,7 @@ pub fn shutdown(cx: &mut App) {
     super::parts_status::stop();
     // the keyboard hook goes first of all: from here on Windows' own Start and Alt+Tab are back
     crate::shell::keylayer::stop(cx);
+    stop_touchpad_nav(cx);
     // Explorer's taskbar comes back before anything else is torn down
     crate::shell::taskbar_hide::stop(cx);
     // the media-key window goes, and a work area the host set itself is put back
@@ -2912,6 +2914,72 @@ pub fn shutdown(cx: &mut App) {
     drop(host);
     log::info!("dock: stopped");
     cx.quit();
+}
+
+struct TouchpadNavTask(#[allow(dead_code)] Task<()>);
+impl Global for TouchpadNavTask {}
+
+fn stop_touchpad_nav(cx: &mut App) {
+    #[cfg(windows)]
+    {
+        rf_win::touchpad_nav::set_enabled(false);
+        rf_win::touchpad_nav::set_handler(None);
+    }
+    if cx.has_global::<TouchpadNavTask>() {
+        cx.remove_global::<TouchpadNavTask>();
+    }
+}
+
+/// Runs Precision Touchpad gestures in the dock/shell host so three-finger horizontal swipes drive
+/// `shell::switcher` directly (open, step while gliding, commit on lift) across every app.
+fn sync_touchpad_nav(cx: &mut App) {
+    let want = cx.try_global::<Settings>().is_some_and(|s| s.touchpad_nav_gestures);
+    if !want {
+        stop_touchpad_nav(cx);
+        return;
+    }
+    if cx.has_global::<TouchpadNavTask>() {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<rf_win::touchpad_nav::GestureEvent>();
+        rf_win::touchpad_nav::set_handler(Some(Box::new(move |ev| {
+            let _ = tx.unbounded_send(ev);
+        })));
+        let task = cx.spawn(async move |cx| {
+            use futures::StreamExt as _;
+            use rf_win::switcher::chord::{Effect, Scope};
+            use rf_win::touchpad_nav::GestureEvent;
+            while let Some(ev) = rx.next().await {
+                let _ = cx.update(|cx| match ev {
+                    GestureEvent::SwitcherOpen { backwards } => {
+                        crate::shell::switcher::open(
+                            crate::shell::switcher::OpenRequest {
+                                scope: Scope::AllWindows,
+                                backwards,
+                                hooked: false,
+                                on_closed: None,
+                            },
+                            cx,
+                        );
+                    }
+                    GestureEvent::SwitcherStep { backwards } => {
+                        crate::shell::switcher::apply_effect(Effect::Step { backwards }, cx);
+                    }
+                    GestureEvent::SwitcherChoose => {
+                        crate::shell::switcher::apply_effect(Effect::Choose, cx);
+                    }
+                    GestureEvent::ShowDesktop => {
+                        crate::shell::keylayer::toggle_show_desktop();
+                    }
+                    GestureEvent::Back | GestureEvent::Forward => {}
+                });
+            }
+        });
+        cx.set_global(TouchpadNavTask(task));
+        rf_win::touchpad_nav::set_enabled(true);
+    }
 }
 
 /// Opens one island window at the rectangle (device px). The window is a transparent pop-up that is not activated when shown; its
@@ -3130,6 +3198,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     // host and the keyboard layer come before the taskbar is hidden, so that no icon and no key is lost in between.
     crate::shell::cover::on_settings(cx);
     crate::shell::keylayer::on_settings(cx);
+    sync_touchpad_nav(cx);
     // (the default-file-manager registration is written by the Settings switch in another process: looked at again every few seconds)
     crate::shell::keylayer::watch(cx, crate::shell::keylayer::Role::Dock);
     crate::shell::trayhost::on_settings(cx);

@@ -253,6 +253,12 @@ All numbers: one machine (Ryzen 7 9800X3D, 32 GB, NVMe SSD, Windows 11), Novembe
 
 - **Browsing.** Tabs you can drag out into a window, saved sessions, dual pane, Details, grid, list,
   column and Photos views, grouping, a preview pane, colour tags, the Shelf, network shares, FTP and SFTP.
+  Optional Windows Precision Touchpad gestures use three-finger horizontal swipes to open and
+  glide through the Alt+Tab window switcher, three-finger swipe down to toggle Show Desktop, and
+  four-finger swipes to navigate back or forward in RustyFiles. Set those Windows gestures to
+  Nothing to avoid duplicate actions. The HID
+  decoding is adapted from [Touch by Sumir Seth](https://github.com/SumirSeth/touch); thank you,
+  Sumir (see [`THIRD_PARTY_NOTICES.md`](crates/rf-win/THIRD_PARTY_NOTICES.md)).
 - **Files.** Undo and redo, bulk rename, folder sizes on demand, disk usage with a treemap, the full
   Explorer context menu, drag and drop with every other app.
 - **Archives.** ZIP, 7z, RAR, tar and ISO open like folders; ZIP, 7z and tar can be edited inside.

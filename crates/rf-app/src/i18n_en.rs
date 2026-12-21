@@ -3521,6 +3521,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Ctrl+tekerlek yalnızca kaydırsın", "Ctrl+wheel only scrolls"),
     ("Dokunmatik yüzeyle sıkıştırınca boyut değişsin", "Pinching a touchpad changes the size"),
     ("Açıkken iki parmakla sıkıştırmak veya açmak öğe boyutunu değiştirir (Ctrl+tekerlek gibi). Kapalıyken hareket yoksayılır.", "When on, pinching or spreading two fingers changes the item size (like Ctrl+wheel). When off, the gesture is ignored."),
+    ("Dokunmatik yüzey hareketleriyle gezin", "Navigate with touchpad gestures"),
+    ("Üç parmakla sola/sağa kaydırınca pencere değiştirici (Alt+Tab) açılır; parmaklarınızı kaydırarak seçip bırakınca geçiş yapılır. Üç parmakla aşağı kaydırınca masaüstü gösterilir. Dört parmakla sağa kaydır geri, sola kaydır ileri gider. İkili işlemi önlemek için Windows'un aynı hareketlerini 'Hiçbir şey' olarak ayarlayın.", "Swipe left or right with three fingers to open the window switcher (Alt+Tab); slide to pick a window and lift to switch. Swipe down with three fingers to toggle Show Desktop. Swipe right with four fingers to go back and left to go forward in RustyFiles. Set the same gestures to Nothing in Windows to avoid duplicate actions."),
     ("Açıkken Ctrl basılıyken de tekerlek ve dokunmatik yüzey listeyi kaydırır; Ctrl+tıklamayla seçerken görünüm değişmez.", "On: with Ctrl held the wheel and the touchpad still scroll the list, so selecting with Ctrl+click does not change the view."),
     ("Git alt menüsü (depo başlat, klonla)", "Git submenu (initialize, clone a repository)"),
     ("rustyfiles nasıl çalışsın", "How rustyfiles runs"),

@@ -1785,6 +1785,8 @@ pub struct Settings {
     /// A touchpad pinch over the list changes the item size, as Ctrl+wheel does (issue 2858). Off by default: a new input gesture
     /// its own switch. Explorer does this with a pinch too.
     pub pinch_zoom: bool,
+    /// Three-finger horizontal swipes open the window switcher (Alt+Tab); four-finger swipes navigate back and forward in RustyFiles. Off by default.
+    pub touchpad_nav_gestures: bool,
     /// Home's recent list also shows the files that arrived lately: new in Downloads, or copied onto this PC (issue 421); off, only
     /// what was opened (issue 563).
     pub recent_arrivals: bool,
@@ -2670,6 +2672,7 @@ impl Default for Settings {
             ctrl_wheel_layouts: false,
             ctrl_wheel_scrolls: false,
             pinch_zoom: false,
+            touchpad_nav_gestures: false,
             recent_arrivals: true,
             tab_shows_path: false,
             catch_explorer_windows: false,
@@ -3828,6 +3831,20 @@ pub fn starts_rename_after_create(s: &Settings) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::Settings;
+
+    #[test]
+    fn touchpad_navigation_gestures_default_off_and_round_trip() {
+        let old = Settings::parse_migrated("pinch_zoom = true\n").unwrap();
+        assert!(!old.touchpad_nav_gestures, "older settings leave the new gesture opt-in off");
+
+        let mut settings = Settings::default();
+        settings.touchpad_nav_gestures = true;
+        let text = toml::to_string_pretty(&settings).unwrap();
+        let restored = Settings::parse_migrated(&text).unwrap();
+        assert!(restored.touchpad_nav_gestures);
+    }
+
     /// Discussion 2907: renaming a new item right away is on by default (matching Explorer), stays on in a file that never
     /// named it, and survives a save and load once turned off.
     #[test]
@@ -4111,7 +4128,7 @@ mod tests {
         assert_eq!(s.default_view, super::DefaultView::Grid);
     }
 
-    use super::{ArchiveOpen, Settings, SidebarRecyclePlace, ThemePref};
+    use super::{ArchiveOpen, SidebarRecyclePlace, ThemePref};
 
     #[test]
     fn dock_hide_places_migrates_and_independent_switches_roundtrip() {
