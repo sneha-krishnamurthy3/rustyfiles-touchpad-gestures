@@ -3,7 +3,7 @@
 //!
 //! * Three-finger horizontal swipe: opens the window switcher, steps through windows while
 //!   fingers keep sliding left/right, and switches to the highlighted window when lifted.
-//! * Three-finger vertical swipe down: toggles Show Desktop.
+//! * Three-finger vertical swipe down: toggles Show Desktop; up: the multitasking view (the switcher).
 //! * Four-finger horizontal swipe: navigates back/forward inside a foreground `rustyfiles.exe` window.
 
 use std::collections::{HashMap, HashSet};
@@ -56,6 +56,8 @@ pub enum GestureEvent {
     SwitcherChoose,
     /// Three-finger swipe down: toggle Show Desktop.
     ShowDesktop,
+    /// Three-finger swipe up: the multitasking view (the window switcher).
+    TaskView,
     /// Four-finger swipe right in a RustyFiles window.
     Back,
     /// Four-finger swipe left in a RustyFiles window.
@@ -127,6 +129,10 @@ impl SwipeRecognizer {
                 if dy >= SWIPE_DISTANCE_MM && dy > 1.5 * dx.abs() {
                     self.vertical_fired = true;
                     return Some(GestureEvent::ShowDesktop);
+                }
+                if dy <= -SWIPE_DISTANCE_MM && -dy > 1.5 * dx.abs() {
+                    self.vertical_fired = true;
+                    return Some(GestureEvent::TaskView);
                 }
                 if dx.abs() < SWIPE_DISTANCE_MM || dx.abs() <= 1.5 * dy.abs() {
                     return None;
@@ -763,8 +769,23 @@ mod tests {
         assert_eq!(r.on_frame(&frame(3, 35.0, 40.0)), None);
         // Lifting does not emit SwitcherChoose
         assert_eq!(r.on_frame(&frame(0, 0.0, 0.0)), None);
-        // Upward swipe is ignored
+        // An upward swipe afterwards is the multitasking view, not Show Desktop again
         assert_eq!(r.on_frame(&frame(3, 10.0, 30.0)), None);
-        assert_eq!(r.on_frame(&frame(3, 10.0, 10.0)), None);
+        assert_eq!(r.on_frame(&frame(3, 10.0, 10.0)), Some(GestureEvent::TaskView));
+    }
+
+    #[test]
+    fn three_finger_swipe_up_opens_the_multitasking_view_once_per_gesture() {
+        let mut r = SwipeRecognizer::default();
+        assert_eq!(r.on_frame(&frame(3, 10.0, 30.0)), None);
+        // Short upward movement does not fire
+        assert_eq!(r.on_frame(&frame(3, 10.0, 22.0)), None);
+        // Full upward swipe opens the task view once
+        assert_eq!(r.on_frame(&frame(3, 10.0, 14.0)), Some(GestureEvent::TaskView));
+        // Continuing up or drifting sideways does not open the switcher or re-fire
+        assert_eq!(r.on_frame(&frame(3, 10.0, 0.0)), None);
+        assert_eq!(r.on_frame(&frame(3, 35.0, 0.0)), None);
+        // Lifting emits nothing
+        assert_eq!(r.on_frame(&frame(0, 0.0, 0.0)), None);
     }
 }

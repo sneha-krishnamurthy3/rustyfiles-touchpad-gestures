@@ -2974,6 +2974,9 @@ fn sync_touchpad_nav(cx: &mut App) {
                     GestureEvent::ShowDesktop => {
                         crate::shell::keylayer::toggle_show_desktop();
                     }
+                    GestureEvent::TaskView => {
+                        crate::shell::switcher::open_task_view(cx);
+                    }
                     GestureEvent::Back | GestureEvent::Forward => {}
                 });
             }
