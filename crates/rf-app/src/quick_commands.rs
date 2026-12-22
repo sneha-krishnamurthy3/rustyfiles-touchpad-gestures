@@ -1,79 +1,33 @@
 //! Pinned commands and the Windows program launch shared by the toolbar and file drops.
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
-use serde::{Deserialize, Serialize};
-
 use crate::i18n::tx;
 use crate::program_launch::{Arg, accepts_program, launch, launch_error, split_arguments};
 use crate::settings::{self, Settings};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QuickCommand {
-    #[serde(default)]
-    pub label: String,
-    pub program: String,
-    #[serde(default)]
-    pub arguments: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub icon: Option<String>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub tooltip: String,
-    #[serde(default)]
-    pub in_menu: bool,
-}
+pub use rf_settings::quick_command::QuickCommand;
+use rf_settings::quick_command::expand_path;
 
-impl QuickCommand {
-    pub(crate) fn button_label(&self) -> Option<&str> {
-        let label = self.label.trim();
-        (!label.is_empty()).then_some(label)
-    }
-
-    pub(crate) fn name(&self) -> &str {
-        self.button_label().unwrap_or_else(|| {
-            let program = self.program.trim().trim_matches('"');
-            Path::new(program).file_stem().and_then(OsStr::to_str).unwrap_or(program)
-        })
-    }
-
-    pub(crate) fn tooltip_text(&self) -> &str {
-        let tip = self.tooltip.trim();
-        if tip.is_empty() { self.name() } else { tip }
-    }
-
-    pub(crate) fn menu_label(&self) -> &str {
-        self.button_label().unwrap_or_else(|| self.tooltip_text())
-    }
-
-    pub(crate) fn icon_path(&self) -> Option<String> {
-        let path = expand_path(self.icon.as_deref().unwrap_or(&self.program));
-        Path::new(&path).is_absolute().then_some(path)
-    }
-
-    fn arguments(&self, folder: Option<&Path>, selected: &[PathBuf]) -> anyhow::Result<Vec<Arg>> {
-        let mut arguments = Vec::new();
-        for token in split_arguments(&self.arguments)? {
-            match token.to_str() {
-                Some("{folder}") => {
-                    arguments.push(Arg::Path(folder.ok_or_else(|| anyhow::anyhow!("{}", tx("Önce bir klasör açın.", "Open a folder first.")))?.as_os_str().to_owned()));
-                }
-                Some("{selection}" | "%sel%") => {
-                    anyhow::ensure!(!selected.is_empty(), "{}", tx("Önce dosyaları seçin.", "Select files first."));
-                    arguments.extend(selected.iter().map(|p| Arg::Path(p.as_os_str().to_owned())));
-                }
-                _ => arguments.push(Arg::Text(token)),
+/// The program's arguments for this run (folder and selection put in).
+fn program_arguments(command: &QuickCommand, folder: Option<&Path>, selected: &[PathBuf]) -> anyhow::Result<Vec<Arg>> {
+    let mut arguments = Vec::new();
+    for token in split_arguments(&command.arguments)? {
+        match token.to_str() {
+            Some("{folder}") => {
+                arguments.push(Arg::Path(folder.ok_or_else(|| anyhow::anyhow!("{}", tx("Önce bir klasör açın.", "Open a folder first.")))?.as_os_str().to_owned()));
             }
+            Some("{selection}" | "%sel%") => {
+                anyhow::ensure!(!selected.is_empty(), "{}", tx("Önce dosyaları seçin.", "Select files first."));
+                arguments.extend(selected.iter().map(|p| Arg::Path(p.as_os_str().to_owned())));
+            }
+            _ => arguments.push(Arg::Text(token)),
         }
-        Ok(arguments)
     }
-}
-
-fn expand_path(text: &str) -> String {
-    rf_core::addrcmd::expand_vars(text.trim().trim_matches('"'), &|key| std::env::var(key).ok())
+    Ok(arguments)
 }
 
 fn valid_program(program: &str) -> bool {
@@ -82,7 +36,7 @@ fn valid_program(program: &str) -> bool {
 }
 
 pub(crate) fn run(command: QuickCommand, folder: Option<PathBuf>, selection: Vec<PathBuf>, window: &mut Window, cx: &mut App) {
-    let arguments = match command.arguments(folder.as_deref(), &selection) {
+    let arguments = match program_arguments(&command, folder.as_deref(), &selection) {
         Ok(args) => args,
         Err(err) => return launch_error(err, window, cx),
     };
@@ -249,7 +203,7 @@ mod tests {
     use std::ffi::OsString;
     use std::path::Path;
 
-    use super::{Arg, QuickCommand, valid_program};
+    use super::{Arg, QuickCommand, program_arguments, valid_program};
 
     #[test]
     fn an_icon_only_command_does_not_require_a_button_label() {
@@ -273,7 +227,7 @@ mod tests {
         assert!(!command.in_menu);
         assert_eq!(command.icon_path(), Some(format!(r"{}\notepad.exe", std::env::var("SystemRoot").unwrap())));
         let path = Path::new(r"C:\A folder\file.txt").to_path_buf();
-        assert_eq!(command.arguments(None, std::slice::from_ref(&path)).unwrap(), vec![Arg::Path(path.into_os_string())]);
+        assert_eq!(program_arguments(&command, None, std::slice::from_ref(&path)).unwrap(), vec![Arg::Path(path.into_os_string())]);
     }
 
     #[test]
@@ -281,7 +235,7 @@ mod tests {
         let command = QuickCommand { label: "Tool".into(), program: "tool.exe".into(), arguments: r#"--name "two words" {folder} {selection}"#.into(), icon: None, tooltip: String::new(), in_menu: false };
         let folder = Path::new(r"C:\A folder\");
         let files = [folder.join("one & two.txt"), folder.join("три.txt")];
-        let arguments = command.arguments(Some(folder), &files).unwrap();
+        let arguments = program_arguments(&command, Some(folder), &files).unwrap();
         assert_eq!(arguments, [
             Arg::Text(OsString::from("--name")),
             Arg::Text(OsString::from("two words")),
@@ -289,8 +243,8 @@ mod tests {
             Arg::Path(files[0].clone().into_os_string()),
             Arg::Path(files[1].clone().into_os_string()),
         ]);
-        assert!(command.arguments(Some(folder), &[]).is_err());
-        assert!(command.arguments(None, &files).is_err());
+        assert!(program_arguments(&command, Some(folder), &[]).is_err());
+        assert!(program_arguments(&command, None, &files).is_err());
     }
 
     #[test]

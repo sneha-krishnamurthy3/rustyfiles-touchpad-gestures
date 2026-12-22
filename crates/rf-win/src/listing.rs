@@ -70,7 +70,7 @@ pub fn list_dir(
 }
 
 /// The folder a link or junction at `dir` points at. A relative target stands beside the link.
-fn link_target(dir: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn link_target(dir: &Path) -> Option<std::path::PathBuf> {
     let target = std::fs::read_link(dir).ok()?;
     Some(joined_target(dir, target))
 }

@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Vad som öppnas vid start, öppna vid inloggning, köra i bakgrunden",
 "Which app opens which file": "Vilken app som öppnar vilken fil",
 "git could not be started": "git kunde inte startas",
-"macOS integration": "macOS-integration"
+"macOS integration": "macOS-integration",
+"Open disk images as Finder does": "Öppna skivavbilder som Finder gör",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "En .dmg öppnas i ett eget Finder-fönster, med sin bakgrund och sin layout (till exempel en apps installationsprogram). Av: skivan öppnas här som en mapp.",
+"Searching…": "Söker …",
+"Nothing found": "Inget hittades",
+"Services": "Tjänster",
+"No files or folders found": "Inga filer eller mappar hittades",
+"Search files and folders": "Sök efter filer och mappar",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Ett sökfält ovanpå den app som ligger främst: det hittar filer och mappar efter namn. Retur öppnar objektet, ⌘Retur visar det i dess mapp.",
+"Shortcut that opens HyperSearch": "Kortkommando som öppnar HyperSearch",
+"It works from any app while rustyfiles is running.": "Det fungerar från alla appar så länge rustyfiles körs.",
+"git config failed": "git config misslyckades",
+"git config gave an incomplete answer": "git config gav ett ofullständigt svar",
+"A filter in the repository's settings cannot be switched off safely: %@": "Ett filter i förrådets inställningar kan inte stängas av säkert: %@"
 }

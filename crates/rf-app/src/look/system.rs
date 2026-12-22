@@ -9,7 +9,7 @@ use rf_win::look::hook::{HookHandle, LookEvent};
 use rf_win::look::keys::LookAction;
 use rf_win::look::target::TargetKind;
 
-use super::{LookManager, ShowOpts};
+use super::{LookManager, ShowOpts, ToggleAction};
 use crate::look::config::LookSettings;
 
 /// Tek örnek borusunda Hızlı Bakış isteğinin öneki.
@@ -158,15 +158,16 @@ pub fn opens_on_enter(target: TargetKind) -> bool {
 fn handle(m: HookMsg, cx: &mut App) {
     let visible = LookManager::is_visible(cx);
     match m.ev.action {
-        LookAction::Toggle => {
-            if visible {
-                LookManager::close(cx);
-            } else if let Some(p) = m.path {
-                cx.default_global::<LookSystem>().source = Some((m.ev.target, m.ev.hwnd));
-                show_filtered(p, ShowOpts::default(), cx);
-                watch_selection(cx);
+        LookAction::Toggle => match LookManager::toggle_action_for(cx) {
+            ToggleAction::Close => LookManager::close(cx),
+            ToggleAction::Open | ToggleAction::Raise => {
+                if let Some(p) = m.path {
+                    cx.default_global::<LookSystem>().source = Some((m.ev.target, m.ev.hwnd));
+                    show_filtered(p, ShowOpts::default(), cx);
+                    watch_selection(cx);
+                }
             }
-        }
+        },
         LookAction::SelectionMoved if visible => {
             if let Some(p) = m.path {
                 LookManager::switch(p, cx);

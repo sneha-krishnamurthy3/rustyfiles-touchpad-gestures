@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "რა იხსნება გაშვებისას, გახსნა შესვლისას, ფონურ რეჟიმში მუშაობა",
 "Which app opens which file": "რომელი აპი რომელ ფაილს გახსნის",
 "git could not be started": "git-ის გაშვება ვერ მოხერხდა",
-"macOS integration": "macOS-თან ინტეგრაცია"
+"macOS integration": "macOS-თან ინტეგრაცია",
+"Open disk images as Finder does": "დისკის ასლების გახსნა Finder-ის მსგავსად",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg იხსნება Finder-ის საკუთარ ფანჯარაში, თავისი ფონითა და განლაგებით (მაგალითად, აპის ინსტალატორი). გამორთულია: დისკი აქ იხსნება როგორც საქაღალდე.",
+"Searching…": "ძიება…",
+"Nothing found": "ვერაფერი მოიძებნა",
+"Services": "სერვისები",
+"No files or folders found": "ფაილები ან საქაღალდეები ვერ მოიძებნა",
+"Search files and folders": "ფაილებისა და საქაღალდეების ძიება",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "ძიების ველი ნებისმიერი აპის თავზე, რომელიც წინა პლანზეა: პოულობს ფაილებსა და საქაღალდეებს სახელით. Return ხსნის ელემენტს, ⌘Return აჩვენებს მას თავის საქაღალდეში.",
+"Shortcut that opens HyperSearch": "მალსახმობი, რომელიც HyperSearch-ს ხსნის",
+"It works from any app while rustyfiles is running.": "მუშაობს ნებისმიერი აპიდან, სანამ rustyfiles გაშვებულია.",
+"git config failed": "git config ვერ შესრულდა",
+"git config gave an incomplete answer": "git config-მა არასრული პასუხი გასცა",
+"A filter in the repository's settings cannot be switched off safely: %@": "რეპოზიტორიის პარამეტრებში ფილტრის უსაფრთხოდ გამორთვა შეუძლებელია: %@"
 }

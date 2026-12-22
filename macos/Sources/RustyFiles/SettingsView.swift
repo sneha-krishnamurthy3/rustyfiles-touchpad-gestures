@@ -252,7 +252,8 @@ enum SettingsContent {
         case .startup:
             return pick(generalPool(), ["When rustyfiles starts", "Specific pages"])
                 + pick(advancedRows(), ["Open rustyfiles when you log in", "Keep running when the last window closes",
-                                        "Shortcut that opens rustyfiles from any app", "Open disks when they're connected"])
+                                        "Shortcut that opens rustyfiles from any app", "HyperSearch", "Shortcut that opens HyperSearch",
+                                        "Open disks when they're connected"])
         case .integration:
             return pick(advancedRows(), ["Default file manager", "Open archives with rustyfiles"])
         case .operations:
@@ -299,7 +300,7 @@ enum SettingsContent {
         case .copy:
             return pick(advancedRows(), ["Dragging and dropping", "Drag with the right button", "Check copies", "Copy speed limit"])
         case .archives:
-            return pick(filesPool(), ["Open archives like folders", "Compress in one click", "Where archives open", "Open the folder after extracting"])
+            return pick(filesPool(), ["Open archives like folders", "Compress in one click", "Where archives open", "Open the folder after extracting", "Open disk images as Finder does"])
         case .sizes:
             return pick(filesPool(), ["Calculate folder sizes", "At the top of a drive too", "On network drives too", "Show the size on disk for folders"])
         case .preview:
@@ -653,6 +654,11 @@ extension SettingsContent {
             .card(
                 title: String(localized: "Open the folder after extracting"), detail: String(localized: "The new folder opens in a new tab."), icon: "folder-output",
                 control: .toggle(get: { AppSettings.openAfterExtract }, set: { AppSettings.openAfterExtract = $0 })),
+            .card(
+                title: String(localized: "Open disk images as Finder does"),
+                detail: String(localized: "A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder."),
+                icon: "hard-drive",
+                control: .toggle(get: { AppSettings.diskImagesLikeFinder }, set: { AppSettings.diskImagesLikeFinder = $0 })),
             .section(String(localized: "Sizes")),
             .card(
                 title: String(localized: "Calculate folder sizes"), detail: String(localized: "The Size column shows each folder’s total, worked out in the background."),

@@ -122,6 +122,31 @@ pub fn mark_owner(icons: &[IconBox], point: (f32, f32)) -> Option<usize> {
     icons.iter().find(|b| empty_spot::contains(b.mark, point)).map(|b| b.ix)
 }
 
+/// The part of each icon's hit area that reaches from the icon's bottom (including its running mark) to the window edge.
+pub fn edge_boxes(icons: &[IconBox], edge: f32) -> Vec<Box4> {
+    icons
+        .iter()
+        .filter_map(|b| {
+            let bottom = b.icon[1] + b.icon[3];
+            let height = edge - bottom;
+            (height.is_finite() && height > 0.0).then_some([b.icon[0], bottom, b.icon[2], height])
+        })
+        .collect()
+}
+
+/// The item under the pointer between an icon's bottom (including its running mark) and the window edge; spaces between item spans remain empty.
+pub fn edge_owner(icons: &[IconBox], point: (f32, f32), edge: f32) -> Option<usize> {
+    icons.iter().find(|b| {
+        let bottom = b.icon[1] + b.icon[3];
+        point.0 >= b.icon[0] && point.0 < b.icon[0] + b.icon[2] && point.1 >= bottom && point.1 < edge
+    }).map(|b| b.ix)
+}
+
+/// The icon or its edge extension under the pointer; used to keep a press and release on the same item.
+pub fn item_at_edge(icons: &[IconBox], point: (f32, f32), edge: f32) -> Option<usize> {
+    edge_owner(icons, point, edge).or_else(|| icons.iter().find(|b| empty_spot::contains(b.whole(), point)).map(|b| b.ix))
+}
+
 /// The boxes of the icons of a picture of the middle island, window coordinates in dock units (the icons stand on one baseline;
 /// `mark_drop` is how far the running mark's lower edge is below the icons' bottom edge). An iterator so that the view, which makes
 /// them on every frame of the magnification, can reuse one list.
@@ -292,6 +317,24 @@ mod tests {
         assert!(middle_is_empty(glass, &boxes, (sep.0 + 0.5, glass[1] + 36.0)), "the separator");
         // the margin of the window above the glass is nobody's
         assert!(!middle_is_empty(glass, &boxes, (gap_x, 2.0)));
+    }
+
+    #[test]
+    fn the_screen_edge_strip_belongs_only_to_the_item_above_it() {
+        let icons = [
+            IconBox { ix: 2, icon: [10.0, 30.0, 20.0, 20.0], mark: [10.0, 50.0, 20.0, 4.0] },
+            IconBox { ix: 5, icon: [40.0, 30.0, 20.0, 20.0], mark: [40.0, 50.0, 20.0, 4.0] },
+        ];
+        assert_eq!(edge_owner(&icons, (15.0, 52.0), 100.0), Some(2), "the running-mark strip belongs to its item");
+        assert_eq!(item_at_edge(&icons, (15.0, 40.0), 100.0), Some(2), "release over the icon remains the same item");
+        assert_eq!(item_at_edge(&icons, (35.0, 80.0), 100.0), None, "a gap remains unowned");
+        let edge = edge_boxes(&icons, 100.0);
+        assert_eq!(edge, [[10.0, 50.0, 20.0, 50.0], [40.0, 50.0, 20.0, 50.0]]);
+        let region = rf_win::dock::hit::parts([0.0; 4], 0.0, &edge, 100, 100);
+        assert!(rf_win::dock::hit::takes_pointer(&region, 15, 80));
+        assert!(!rf_win::dock::hit::takes_pointer(&region, 35, 80), "the gap stays click-through");
+        assert_eq!(edge_owner(&icons, (35.0, 80.0), 100.0), None, "the gap has no item owner");
+        assert_eq!(edge_owner(&icons, (15.0, 100.0), 100.0), None, "the edge is exclusive");
     }
 
     #[test]

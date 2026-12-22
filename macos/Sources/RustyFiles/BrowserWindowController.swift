@@ -1345,6 +1345,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     /// Mounts a disk image and shows the disk (it also appears under Drives).
     func openDiskImage(_ url: URL) {
+        // Settings › Archives: macOS mounts it as a double-click in Finder does, and Finder shows
+        // the disk in its own window with the background and layout the image was made with
+        // (an app's "drag to Applications" window), which a folder listing here cannot show
+        if AppSettings.diskImagesLikeFinder,
+            let mounter = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.DiskImageMounter") {
+            NSWorkspace.shared.open([url], withApplicationAt: mounter, configuration: NSWorkspace.OpenConfiguration()) { _, e in
+                if let e { DispatchQueue.main.async { [weak self] in self?.showError(e.localizedDescription) } }
+            }
+            return
+        }
         Task.detached(priority: .userInitiated) {
             let result = Result { try DiskImages.attach(url) }
             await MainActor.run { [weak self] in

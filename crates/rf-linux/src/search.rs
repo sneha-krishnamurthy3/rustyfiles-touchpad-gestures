@@ -14,6 +14,12 @@ use rf_core::{Entry, attrs};
 mod matcher;
 pub(crate) use matcher::Matcher;
 
+/// Match recent paths by the same filename rules as indexed results.
+pub fn name_matcher(pattern: &str) -> impl Fn(&str) -> bool + use<> {
+    let matcher = Matcher::new(pattern);
+    move |name| matcher.is_match(name)
+}
+
 const BATCH: usize = 200;
 
 /// The kernel's own file systems: their entries are no files anyone looks for, /proc alone holds a folder for every running

@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "시작 시 열리는 항목, 로그인 시 열기, 백그라운드 실행",
 "Which app opens which file": "어떤 앱이 어떤 파일을 열지",
 "git could not be started": "git을 시작할 수 없습니다",
-"macOS integration": "macOS 연동"
+"macOS integration": "macOS 연동",
+"Open disk images as Finder does": "디스크 이미지를 Finder처럼 열기",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg가 배경과 배치를 갖춘 자체 Finder 창에서 열립니다(예: 앱 설치 프로그램). 끔: 디스크가 여기에서 폴더처럼 열립니다.",
+"Searching…": "검색 중…",
+"Nothing found": "찾은 항목 없음",
+"Services": "서비스",
+"No files or folders found": "파일이나 폴더를 찾지 못했습니다",
+"Search files and folders": "파일 및 폴더 검색",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "앞에 있는 어떤 앱 위에도 뜨는 검색 필드: 이름으로 파일과 폴더를 찾습니다. Return은 항목을 열고, ⌘Return은 그 폴더에서 보여줍니다.",
+"Shortcut that opens HyperSearch": "HyperSearch를 여는 단축키",
+"It works from any app while rustyfiles is running.": "rustyfiles가 실행 중인 동안 어떤 앱에서든 작동합니다.",
+"git config failed": "git config 실패",
+"git config gave an incomplete answer": "git config가 불완전한 응답을 주었습니다",
+"A filter in the repository's settings cannot be switched off safely: %@": "저장소 설정의 필터를 안전하게 끌 수 없습니다: %@"
 }

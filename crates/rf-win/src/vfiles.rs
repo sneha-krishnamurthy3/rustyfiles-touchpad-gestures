@@ -21,8 +21,9 @@
 //! THREAD. [`paste_clipboard`] wants a thread of its own: it starts OLE there, asks for the clipboard's data object and reads. The
 //! reads run in the SOURCE program and take as long as its fetching takes.
 //!
-//! NOT READ: an item the source hands over only as a structured storage (`TYMED_ISTORAGE`: a mail program's message as a
-//! compound file). It counts as an item that could not be read.
+//! A STRUCTURED STORAGE (`TYMED_ISTORAGE`) is written too: Outlook hands a mail it drags out as one, and Explorer saves it as the
+//! `.msg` compound file it is (issue 4580: the drop said "The system cannot find the file specified"). It is copied into a
+//! compound file in memory first, which is then written out like any other item.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
@@ -32,7 +33,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Context;
 use windows::Win32::Foundation::HGLOBAL;
-use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, IStream, STGMEDIUM, STREAM_SEEK_SET, TYMED_HGLOBAL, TYMED_ISTREAM};
+use windows::Win32::System::Com::{
+    DVASPECT_CONTENT, FORMATETC, IDataObject, IStream, STATFLAG_NONAME, STATSTG, STGM_CREATE, STGM_READWRITE, STGM_SHARE_EXCLUSIVE, STGMEDIUM, STREAM_SEEK_SET,
+    TYMED_HGLOBAL, TYMED_ISTORAGE, TYMED_ISTREAM,
+};
 use windows::Win32::System::DataExchange::{IsClipboardFormatAvailable, RegisterClipboardFormatW};
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{CF_HDROP, OleGetClipboard, OleInitialize, OleUninitialize, ReleaseStgMedium};
@@ -282,7 +286,7 @@ unsafe fn global_bytes(h: HGLOBAL, limit: Option<u64>) -> Vec<u8> {
 
 /// Pours the contents of item `index` into `file`. `Ok(false)`: cancelled part way.
 fn pour(data: &IDataObject, contents: u16, p: &Planned, file: &mut std::fs::File, wrote: &mut dyn FnMut(u64), cancel: &AtomicBool) -> anyhow::Result<bool> {
-    let medium = ask(data, contents, p.index as i32, (TYMED_ISTREAM.0 | TYMED_HGLOBAL.0) as u32).context("the source did not hand the file over")?;
+    let medium = ask(data, contents, p.index as i32, (TYMED_ISTREAM.0 | TYMED_HGLOBAL.0 | TYMED_ISTORAGE.0) as u32).context("the source did not hand the file over")?;
     if medium.0.tymed == TYMED_ISTREAM.0 as u32 {
         // SAFETY: the medium says its union holds a stream
         let stream: IStream = unsafe { (*medium.0.u.pstm).clone() }.context("the source handed over no stream")?;
@@ -311,7 +315,32 @@ fn pour(data: &IDataObject, contents: u16, p: &Planned, file: &mut std::fs::File
         wrote(bytes.len() as u64);
         return Ok(true);
     }
+    if medium.0.tymed == TYMED_ISTORAGE.0 as u32 {
+        // SAFETY: the medium says its union holds a storage
+        let storage = unsafe { (*medium.0.u.pstg).clone() }.context("the source handed over no storage")?;
+        let bytes = storage_bytes(&storage)?;
+        file.write_all(&bytes)?;
+        wrote(bytes.len() as u64);
+        return Ok(true);
+    }
     anyhow::bail!("the source hands the file over in a form that is not read here (medium {})", medium.0.tymed)
+}
+
+/// A structured storage as the bytes of a compound file (an Outlook mail: a `.msg`): copied into a compound file kept in memory.
+fn storage_bytes(source: &windows::Win32::System::Com::StructuredStorage::IStorage) -> anyhow::Result<Vec<u8>> {
+    use windows::Win32::System::Com::StructuredStorage::{CreateILockBytesOnHGlobal, GetHGlobalFromILockBytes, StgCreateDocfileOnILockBytes};
+    // SAFETY: COM calls on interfaces this function holds; the global block is read while the lock bytes that own it are alive
+    unsafe {
+        let bytes = CreateILockBytesOnHGlobal(None, true).context("a compound file in memory")?;
+        let copy = StgCreateDocfileOnILockBytes(&bytes, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0).context("a compound file in memory")?;
+        source.CopyTo(None, None, &copy).context("copying the source's storage")?;
+        copy.Commit(0).context("writing the compound file")?;
+        drop(copy);
+        let mut stat = STATSTG::default();
+        bytes.Stat(&mut stat, STATFLAG_NONAME.0 as u32).context("the compound file's size")?;
+        let h = GetHGlobalFromILockBytes(&bytes).context("the compound file's memory")?;
+        Ok(global_bytes(h, Some(stat.cbSize)))
+    }
 }
 
 /// Writes the data object's virtual files under `dest`. See the module docs for what is written and what never is.
@@ -786,6 +815,8 @@ mod tests {
         files: Vec<Option<Vec<u8>>>,
         /// Hand files over as streams (else as global blocks).
         streams: bool,
+        /// Hand files over as structured storages holding one stream "body" with the bytes (an Outlook mail).
+        storages: bool,
     }
 
     fn global_medium(bytes: &[u8]) -> windows::core::Result<STGMEDIUM> {
@@ -811,6 +842,18 @@ mod tests {
                 return Err(DV_E_FORMATETC.into());
             }
             let bytes = self.files.get(f.lindex as usize).and_then(|b| b.as_ref()).ok_or(windows::core::Error::from(DV_E_LINDEX))?;
+            if self.storages && f.tymed & TYMED_ISTORAGE.0 as u32 != 0 {
+                use windows::Win32::System::Com::StructuredStorage::{CreateILockBytesOnHGlobal, StgCreateDocfileOnILockBytes};
+                let st = unsafe {
+                    let lb = CreateILockBytesOnHGlobal(None, true)?;
+                    let st = StgCreateDocfileOnILockBytes(&lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0)?;
+                    let body = st.CreateStream(windows::core::w!("body"), STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, 0)?;
+                    body.Write(bytes.as_ptr() as *const c_void, bytes.len() as u32, None).ok()?;
+                    st.Commit(0)?;
+                    st
+                };
+                return Ok(STGMEDIUM { tymed: TYMED_ISTORAGE.0 as u32, u: STGMEDIUM_0 { pstg: ManuallyDrop::new(Some(st)) }, pUnkForRelease: ManuallyDrop::new(None) });
+            }
             if self.streams && f.tymed & TYMED_ISTREAM.0 as u32 != 0 {
                 let s = unsafe { SHCreateMemStream(Some(bytes)) }.ok_or(windows::core::Error::from(E_OUTOFMEMORY))?;
                 // handed over at its END, as some sources do: the reader goes back to the start
@@ -847,7 +890,33 @@ mod tests {
     }
 
     fn source(told: &[Told], files: Vec<Option<Vec<u8>>>, streams: bool) -> IDataObject {
-        Source { formats: formats(), group: group(told), files, streams }.into()
+        Source { formats: formats(), group: group(told), files, streams, storages: false }.into()
+    }
+
+    /// Issue 4580: a mail Outlook drags out comes as a structured storage, and is written as the compound file (`.msg`) it is.
+    #[test]
+    fn a_sources_storage_becomes_a_compound_file() {
+        use windows::Win32::System::Com::StructuredStorage::StgOpenStorage;
+        use windows::Win32::System::Com::{STGM_READ, STGM_SHARE_DENY_WRITE};
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
+        let dir = scratch("storage");
+        let told: [Told; 1] = [("Teklif - Aralık.msg", None, false, None)];
+        let mail = b"Subject: teklif\r\n\r\nmerhaba".repeat(500);
+        let data: IDataObject = Source { formats: formats(), group: group(&told), files: vec![Some(mail.clone())], streams: false, storages: true }.into();
+        let got = write_all(&data, &dir, &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((got.failed, got.arrived.len()), (0, 1), "{:?}", got.first_error);
+        let path = dir.join("Teklif - Aralık.msg");
+        let read_back = unsafe {
+            let st = StgOpenStorage(&windows::core::HSTRING::from(path.as_os_str()), None, STGM_READ | STGM_SHARE_DENY_WRITE, None, 0).unwrap();
+            let body = st.OpenStream(windows::core::w!("body"), None, STGM_READ | STGM_SHARE_EXCLUSIVE, 0).unwrap();
+            let mut buf = vec![0u8; mail.len() + 64];
+            let mut n = 0u32;
+            body.Read(buf.as_mut_ptr() as *mut c_void, buf.len() as u32, Some(&mut n)).ok().unwrap();
+            buf.truncate(n as usize);
+            buf
+        };
+        assert_eq!(read_back, mail, "the mail's stream comes back from the written compound file");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A folder of the test's own under the temp folder, emptied first.

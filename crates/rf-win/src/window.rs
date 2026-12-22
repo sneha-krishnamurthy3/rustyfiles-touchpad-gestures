@@ -580,9 +580,91 @@ pub fn root_window_at_screen_excluding(x: i32, y: i32, skip: isize) -> isize {
 
 /// Takes a window off the screen at once; it stays alive. For a window that is closing: what is still done before it is destroyed
 /// must not leave it standing there as if the click had not been taken (issue 3699, see `Workspace`'s should-close callback).
+///
+/// Uses `SetWindowPos` with `SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE` rather than `ShowWindow(SW_HIDE)`: hiding a maximized
+/// window with `ShowWindow(SW_HIDE)` synchronously dispatches `WM_SIZE` and `WM_MOVE` back into GPUI's window procedure while
+/// `on_window_should_close` still holds the mutable `App` borrow, logging `RefCell already borrowed` errors on every close
+/// (issues 4446 and 4470).
 pub fn hide(hwnd: isize) {
-    use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{SWP_HIDEWINDOW, SWP_NOOWNERZORDER, SWP_NOZORDER};
     unsafe {
-        let _ = ShowWindow(HWND(hwnd as *mut _), SW_HIDE);
+        let _ = SetWindowPos(
+            HWND(hwnd as *mut _),
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE,
+        );
+    }
+}
+
+#[cfg(test)]
+mod hide_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindowVisible, RegisterClassW, SW_MAXIMIZE, SW_SHOWNA,
+        ShowWindow, WINDOW_EX_STYLE, WM_MOVE, WM_SIZE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    };
+    use windows::core::w;
+
+    static MOVES: AtomicUsize = AtomicUsize::new(0);
+    static SIZES: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        if msg == WM_MOVE {
+            MOVES.fetch_add(1, Ordering::SeqCst);
+        } else if msg == WM_SIZE {
+            SIZES.fetch_add(1, Ordering::SeqCst);
+        }
+        unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+    }
+
+    #[test]
+    fn hide_takes_a_window_off_screen_without_sending_move_or_size() {
+        let inst = unsafe { GetModuleHandleW(None) }.unwrap();
+        let class = w!("rustyfiles-hide-test-win");
+        let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
+        unsafe { RegisterClassW(&wc) };
+
+        for show_cmd in [SW_SHOWNA, SW_MAXIMIZE] {
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    class,
+                    w!(""),
+                    WS_OVERLAPPEDWINDOW,
+                    80,
+                    80,
+                    320,
+                    240,
+                    None,
+                    None,
+                    Some(inst.into()),
+                    None,
+                )
+            }
+            .unwrap();
+            unsafe {
+                let _ = ShowWindow(hwnd, show_cmd);
+            }
+            assert!(unsafe { IsWindowVisible(hwnd) }.as_bool());
+
+            MOVES.store(0, Ordering::SeqCst);
+            SIZES.store(0, Ordering::SeqCst);
+            super::hide(hwnd.0 as isize);
+            let moves = MOVES.load(Ordering::SeqCst);
+            let sizes = SIZES.load(Ordering::SeqCst);
+            let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+            assert!(!visible, "window must be hidden immediately");
+            assert_eq!((moves, sizes), (0, 0), "hide must not synchronously dispatch WM_MOVE or WM_SIZE");
+        }
     }
 }

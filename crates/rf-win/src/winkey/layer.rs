@@ -374,7 +374,12 @@ impl KeyLayer {
     }
 
     fn chord_step(&mut self, k: &RawKey, stand_down: bool, log_only: bool) -> bool {
-        let input = translate(k.vk, k.scan, k.flags, k.down, k.mods);
+        let mut input = translate(k.vk, k.scan, k.flags, k.down, k.mods);
+        // Alt+` left to the program in front (a setting, issue 4712): its press opens nothing and is not swallowed. Only the press of a
+        // closed chord: a release still follows its press (rule 2), and an open switcher still steps with the key.
+        if k.down && input.key == Key::Grave && !self.chord.is_open() && self.shared.grave_left() {
+            input.key = Key::Other;
+        }
         if !k.down {
             // A release always goes through the chord, whatever the layer's state: it is swallowed exactly when its press was.
             let r = self.chord.feed(input);
@@ -1915,6 +1920,42 @@ mod tests {
 
     fn open_panel(r: &Rig) {
         r.shared.set_clip_open(true, r.clock.now_ms() + 100_000);
+    }
+
+    // ---------------------------------------------------------------- Alt+` left to the program in front (issue 4712)
+
+    #[test]
+    fn alt_grave_passes_and_opens_nothing_while_it_is_left_to_the_program_in_front() {
+        let mut r = rig();
+        r.shared.set_grave_left(true);
+        r.alt_down();
+        assert!(!r.key(GRAVE, SCAN_GRAVE, true, true), "the press reaches the program in front");
+        assert!(!r.key(GRAVE, SCAN_GRAVE, false, true), "and so does its release");
+        r.alt_up();
+        assert_eq!(r.posted(), vec![], "no switcher opened");
+        assert_eq!(r.mask.sent(), 0, "nothing was swallowed, so Alt needs no mask");
+    }
+
+    #[test]
+    fn alt_grave_opens_the_switcher_for_the_front_app_while_the_setting_is_off() {
+        let mut r = rig();
+        r.alt_down();
+        assert!(r.key(GRAVE, SCAN_GRAVE, true, true));
+        assert!(r.key(GRAVE, SCAN_GRAVE, false, true), "its release follows its press");
+        assert!(matches!(r.posted().as_slice(), [Posted::Chord { effect: Effect::Open { scope: Scope::ThisApp, .. }, .. }]));
+    }
+
+    #[test]
+    fn the_key_above_tab_still_steps_a_switcher_alt_tab_opened_while_alt_grave_is_left() {
+        let mut r = rig();
+        r.shared.set_grave_left(true);
+        r.alt_down();
+        assert!(r.tab_down());
+        r.tab_up();
+        assert!(r.key(GRAVE, SCAN_GRAVE, true, true), "inside the open switcher the key still steps");
+        assert!(r.key(GRAVE, SCAN_GRAVE, false, true));
+        let effects: Vec<Effect> = r.posted().into_iter().filter_map(|p| match p { Posted::Chord { effect, .. } => Some(effect), _ => None }).collect();
+        assert!(matches!(effects.as_slice(), [Effect::Open { scope: Scope::AllWindows, .. }, Effect::Step { backwards: false }]), "{effects:?}");
     }
 
     // ---------------------------------------------------------------- Ctrl+Shift+Esc

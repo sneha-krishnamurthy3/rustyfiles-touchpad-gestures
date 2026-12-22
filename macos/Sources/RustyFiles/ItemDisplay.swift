@@ -99,10 +99,20 @@ final class ItemDisplay {
         return icon
     }
 
+    /// Standard macOS folders that carry system icons (Desktop, Downloads, Movies, etc.) without
+    /// setting custom-icon extended attributes (issue 2343).
+    nonisolated private static let standardFolderPaths: Set<String> = {
+        let home = NSHomeDirectory()
+        let homeSubs = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Movies", "Public", "Library", "Applications"]
+        return Set([home, "/Applications", "/Library", "/System", "/Users"] + homeSubs.map { "\(home)/\($0)" })
+    }()
+
     /// Finder marks a folder with an icon of its own in its attributes: the custom-icon flag of
     /// its FinderInfo (Get Info, a picture pasted on the icon), or an icon attribute of its own
-    /// (Customize Folder: a colour, a symbol or an emoji).
+    /// (Customize Folder: a colour, a symbol or an emoji). Standard macOS Home/system folders also
+    /// carry their own system icons without xattrs.
     nonisolated static func hasOwnIcon(_ path: String) -> Bool {
+        if standardFolderPaths.contains(path) { return true }
         var info = [UInt8](repeating: 0, count: 32)
         // finderFlags is big-endian at bytes 8-9; kHasCustomIcon is 0x0400
         if getxattr(path, "com.apple.FinderInfo", &info, 32, 0, XATTR_NOFOLLOW) == 32, info[8] & 0x04 != 0 { return true }

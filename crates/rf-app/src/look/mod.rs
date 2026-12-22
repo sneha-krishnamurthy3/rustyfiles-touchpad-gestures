@@ -111,15 +111,23 @@ impl LookManager {
     pub fn show(path: PathBuf, opts: ShowOpts, cx: &mut App) {
         trace::start();
         let path = native(path);
+        let focus_on_open = cx.global::<LookSettings>().look_focus_on_open;
         if opts.pin {
             Self::pin_current(cx);
         } else if Self::with_active(cx, |v, w, cx| {
             v.set_path(path.clone(), w, cx);
+            if focus_on_open {
+                w.activate_window();
+            }
             if opts.topmost {
                 v.set_topmost(true, cx);
             } else if !v.topmost {
-                // Space asked for this preview again while it sat behind the main window (issue 3030): in front again
+                // Space asked for this preview again while it sat behind the main window or minimized (issues 3030, 4764): in front again
                 rf_win::look::win::raise_without_focus(v.hwnd);
+            } else if rf_win::window::is_minimized(v.hwnd) {
+                // A topmost preview that was minimized still needs restoring before keeping its topmost band (issue 4764).
+                rf_win::look::win::raise_without_focus(v.hwnd);
+                rf_win::look::win::set_topmost(v.hwnd, true);
             }
         })
         .is_some()
@@ -180,6 +188,12 @@ impl LookManager {
             })
         }) {
             Ok(h) => {
+                if s.look_focus_on_open {
+                    // ShowWindow(SW_SHOW) alone may not activate a window opened by a background
+                    // process; activate_window() presents, shows, and calls SetForegroundWindow
+                    // (issue 4445).
+                    let _ = h.update(cx, |_, window, _| window.activate_window());
+                }
                 // Not kept on top: in front of the window it was opened from all the same and without taking the keyboard from
                 // the list (issues 1197 and 3030). With focus on open Windows can still refuse the foreground to this process
                 // and leave the preview behind the main window. Raised at once and again after the first frame since a covered
@@ -206,8 +220,12 @@ impl LookManager {
     pub fn compare(left: PathBuf, right: PathBuf, cx: &mut App) {
         trace::start();
         let (left, right) = (native(left), native(right));
+        let focus_on_open = cx.global::<LookSettings>().look_focus_on_open;
         if Self::with_active(cx, |v, w, cx| {
             v.set_pair(left.clone(), right.clone(), w, cx);
+            if focus_on_open {
+                w.activate_window();
+            }
             if !v.topmost {
                 rf_win::look::win::raise_without_focus(v.hwnd);
             }
@@ -325,9 +343,69 @@ impl LookManager {
         Self::with_active(cx, |_, _, _| ()).is_some()
     }
 
+    /// Decides whether Space should open, raise (minimized or behind an overlapping foreground
+    /// window), or close the active preview (issue 4764: switching away and back left the preview
+    /// under the main window, and the first Space closed the unseen preview instead of bringing it
+    /// back). A preview behind the foreground window but beside it (non-overlapping) stays visible
+    /// and closes as before.
+    pub fn toggle_action_for(cx: &mut App) -> ToggleAction {
+        let Some(hwnd) = Self::with_active(cx, |v, _, _| v.hwnd) else {
+            return ToggleAction::Open;
+        };
+        let minimized = rf_win::window::is_minimized(hwnd);
+        if minimized {
+            return toggle_action(true, true, false, None, None, None);
+        }
+        let front = rf_win::window::foreground();
+        let is_foreground = front == 0 || front == hwnd;
+        let above_foreground = if is_foreground { None } else { rf_win::window::is_above(hwnd, front) };
+        let (preview_rect, front_rect) = if above_foreground == Some(false) {
+            (rf_win::window::rect_of(hwnd), rf_win::window::rect_of(front))
+        } else {
+            (None, None)
+        };
+        toggle_action(true, false, is_foreground, above_foreground, preview_rect, front_rect)
+    }
+
     pub fn current_path(cx: &mut App) -> Option<PathBuf> {
         Self::with_active(cx, |v, _, _| v.path.clone())
     }
+}
+
+/// What a Space toggle does for the active DirectLook preview (issue 4764).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToggleAction {
+    /// No preview is open: open one for the requested file.
+    Open,
+    /// An open preview is minimized or lies behind an overlapping foreground window: bring it back.
+    Raise,
+    /// An open preview is visible (in front, or behind but beside the foreground window): close it.
+    Close,
+}
+
+/// Pure decision for [`LookManager::toggle_action_for`].
+fn toggle_action(
+    open: bool,
+    minimized: bool,
+    is_foreground: bool,
+    above_foreground: Option<bool>,
+    preview_rect: Option<[i32; 4]>,
+    front_rect: Option<[i32; 4]>,
+) -> ToggleAction {
+    if !open {
+        return ToggleAction::Open;
+    }
+    if minimized {
+        return ToggleAction::Raise;
+    }
+    if !is_foreground && above_foreground == Some(false) {
+        if let (Some(a), Some(b)) = (preview_rect, front_rect) {
+            if rects_overlap(a, b) {
+                return ToggleAction::Raise;
+            }
+        }
+    }
+    ToggleAction::Close
 }
 
 /// What a pin toggle did to a window.
@@ -339,6 +417,11 @@ enum Toggle {
     Unpinned,
     /// The manager does not track this window; nothing changed.
     Untracked,
+}
+
+/// Whether two screen rectangles `[left, top, right, bottom]` share any area. Touching edges do not count.
+fn rects_overlap(a: [i32; 4], b: [i32; 4]) -> bool {
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
 /// Moves `handle` between the active slot and the pinned list: the active window becomes
@@ -373,7 +456,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{Toggle, toggle_membership};
+    use super::{Toggle, ToggleAction, rects_overlap, toggle_action, toggle_membership};
 
     fn id(n: &u64) -> u64 {
         *n
@@ -401,5 +484,36 @@ mod tests {
         let (mut active, mut pinned) = (Some(2u64), vec![1u64]);
         assert_eq!(toggle_membership(&mut active, &mut pinned, 9, id), Toggle::Untracked);
         assert_eq!((active, pinned.as_slice()), (Some(2), [1].as_slice()));
+    }
+
+    #[test]
+    fn rectangles_overlap_only_when_they_share_area() {
+        // issue 4764: a preview under the foreground window counts as covered only where they share area
+        assert!(rects_overlap([0, 0, 100, 100], [50, 50, 150, 150]));
+        assert!(rects_overlap([0, 0, 200, 200], [50, 50, 60, 60]));
+        assert!(!rects_overlap([0, 0, 100, 100], [100, 0, 200, 100]));
+        assert!(!rects_overlap([0, 0, 100, 100], [0, 100, 100, 200]));
+        assert!(!rects_overlap([0, 0, 100, 100], [200, 200, 300, 300]));
+    }
+
+    #[test]
+    fn toggle_raises_covered_or_minimized_preview_and_closes_visible_one() {
+        let front = Some([0, 0, 1200, 800]);
+        let overlapping = Some([100, 100, 600, 500]);
+        let beside = Some([1200, 100, 1700, 500]);
+        let offscreen = Some([-32000, -32000, -31840, -31972]);
+
+        assert_eq!(toggle_action(false, false, false, None, None, None), ToggleAction::Open);
+        // Minimized preview raises even though Windows reports an off-screen non-overlapping rect
+        assert_eq!(toggle_action(true, true, false, Some(false), offscreen, front), ToggleAction::Raise);
+        assert_eq!(toggle_action(true, true, true, None, offscreen, front), ToggleAction::Raise);
+        // Behind and overlapping the foreground window -> raise
+        assert_eq!(toggle_action(true, false, false, Some(false), overlapping, front), ToggleAction::Raise);
+        // Behind the foreground window but beside it (no overlap) -> still visible, so close
+        assert_eq!(toggle_action(true, false, false, Some(false), beside, front), ToggleAction::Close);
+        // On top of or equal to the foreground window -> visible, so close
+        assert_eq!(toggle_action(true, false, false, Some(true), overlapping, front), ToggleAction::Close);
+        assert_eq!(toggle_action(true, false, true, None, overlapping, front), ToggleAction::Close);
+        assert_eq!(toggle_action(true, false, false, None, overlapping, front), ToggleAction::Close);
     }
 }

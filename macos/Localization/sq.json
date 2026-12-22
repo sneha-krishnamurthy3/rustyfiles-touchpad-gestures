@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Çfarë hapet në nisje, hapja gjatë hyrjes, ekzekutimi në sfond",
 "Which app opens which file": "Cili aplikacion hap cilin skedar",
 "git could not be started": "git nuk u nis dot",
-"macOS integration": "Integrimi me macOS"
+"macOS integration": "Integrimi me macOS",
+"Open disk images as Finder does": "Hap imazhet e diskut si Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Një .dmg hapet në dritaren e vet të Finder, me sfondin dhe paraqitjen e vet (instaluesi i një aplikacioni, për shembull). Joaktiv: disku hapet këtu si dosje.",
+"Searching…": "Po kërkohet…",
+"Nothing found": "Nuk u gjet asgjë",
+"Services": "Shërbimet",
+"No files or folders found": "Nuk u gjetën skedarë ose dosje",
+"Search files and folders": "Kërko skedarë dhe dosje",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Një fushë kërkimi mbi çdo aplikacion që është përpara: gjen skedarë dhe dosje sipas emrit. Return hap artikullin, ⌘Return e shfaq në dosjen e tij.",
+"Shortcut that opens HyperSearch": "Shkurtorja që hap HyperSearch",
+"It works from any app while rustyfiles is running.": "Funksionon nga çdo aplikacion për sa kohë rustyfiles është në punë.",
+"git config failed": "git config dështoi",
+"git config gave an incomplete answer": "git config dha një përgjigje të paplotë",
+"A filter in the repository's settings cannot be switched off safely: %@": "Një filtër në cilësimet e depos nuk mund të fiket në mënyrë të sigurt: %@"
 }

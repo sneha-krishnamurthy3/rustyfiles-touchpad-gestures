@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Ինչ է բացվում մեկնարկին, բացում մուտքի ժամանակ, աշխատանք ֆոնում",
 "Which app opens which file": "Ո՞ր հավելվածը ո՞ր նիշքը կբացի",
 "git could not be started": "git-ը չհաջողվեց գործարկել",
-"macOS integration": "Ինտեգրում macOS-ի հետ"
+"macOS integration": "Ինտեգրում macOS-ի հետ",
+"Open disk images as Finder does": "Բացել սկավառակի պատկերները Finder-ի նման",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg ֆայլը բացվում է Finder-ի իր սեփական պատուհանում՝ իր ֆոնով և դասավորությամբ (օրինակ՝ հավելվածի տեղադրիչը)։ Անջատված է՝ սկավառակը բացվում է այստեղ որպես թղթապանակ։",
+"Searching…": "Որոնում…",
+"Nothing found": "Ոչինչ չի գտնվել",
+"Services": "Ծառայություններ",
+"No files or folders found": "Ֆայլեր կամ թղթապանակներ չեն գտնվել",
+"Search files and folders": "Որոնել ֆայլեր և թղթապանակներ",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Որոնման դաշտ առջևում գտնվող ցանկացած հավելվածի վրա՝ գտնում է ֆայլերն ու թղթապանակները ըստ անվան։ Return-ը բացում է տարրը, ⌘Return-ը ցույց է տալիս այն իր թղթապանակում։",
+"Shortcut that opens HyperSearch": "HyperSearch-ը բացող դյուրանցում",
+"It works from any app while rustyfiles is running.": "Աշխատում է ցանկացած հավելվածից, քանի դեռ rustyfiles-ը գործարկված է։",
+"git config failed": "git config-ը ձախողվեց",
+"git config gave an incomplete answer": "git config-ը թերի պատասխան տվեց",
+"A filter in the repository's settings cannot be switched off safely: %@": "Պահոցի կարգավորումներում ֆիլտրը հնարավոր չէ անվտանգ անջատել՝ %@"
 }

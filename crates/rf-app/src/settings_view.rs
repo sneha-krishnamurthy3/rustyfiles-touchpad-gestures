@@ -408,6 +408,7 @@ const SEARCH_WORDS: &[(&str, &str)] = &[
     ("Pencere kapatılınca arka planda çalışmaya devam et", "background tray fast start win+e speed arka plan tepsi hızlı açılış"),
     ("Windows başladığında rustyfiles'ı aç", "startup autostart boot sign in başlangıç otomatik başlat açılış"),
     ("Oturum açıldığında rustyfiles'ı aç", "startup autostart boot sign in login başlangıç otomatik başlat açılış"),
+    ("Güncellemeden sonra yenilikleri göster", "whats new changelog release notes update tab page yenilikler sürüm notları güncelleme sekme"),
     ("Masaüstüne kar yağsın", "snow falling desktop wallpaper new year christmas winter flakes kar masaüstü yılbaşı снег рабочий стол новый год снежинки"),
     ("Kar tanesi sayısı", "snow flakes amount density many thick kar yoğunluk снег снежинки количество густота плотность"),
     ("Kar tanesi boyutu", "snow flake size big small kar büyüklük снег размер снежинок крупные мелкие"),
@@ -425,8 +426,26 @@ fn search_words(title: &str) -> &'static str {
 /// The settings whose title, description or [`SEARCH_WORDS`] have every word of `query` (case-insensitive). The name and blurb of
 /// the sub-page a setting lives on count too (issue 3448): "HyperMouse" and "hyper mouse" find that page's settings although
 /// neither setting spells the page's name, and "Scrolling and mouse" finds the one setting on that page.
+///
+/// The settings that have the words themselves (title, description, search words) come first, then those found only through their
+/// page's name or blurb (issue 4694: "weather" listed the whole "Start, search, weather" page in page order, the weather city at the
+/// bottom). Each part keeps the pages' order.
 fn matching(all: Vec<Found>, query: &str) -> Vec<Found> {
     let words: Vec<String> = query.split_whitespace().map(rf_core::entry::fold_case).collect();
+    let own_match = |f: &Found| {
+        let desc = f.desc.as_deref().unwrap_or("");
+        let english = [crate::i18n::english_of(&f.title), crate::i18n::english_of(desc)];
+        let text = rf_core::entry::fold_case(&format!("{} {} {} {}", f.title, desc, english.iter().flatten().copied().collect::<Vec<_>>().join(" "), search_words(&f.title)));
+        words.iter().all(|w| text.contains(w.as_str()))
+    };
+    let mut found = matching_any(all, &words);
+    // (a stable sort: each part stays in the pages' order)
+    found.sort_by_key(|f| !own_match(f));
+    found
+}
+
+/// [`matching`] before the order: every setting the words find, its page's name included.
+fn matching_any(all: Vec<Found>, words: &[String]) -> Vec<Found> {
     let mut seen = HashSet::new();
     all.into_iter()
         .filter(|f| {
@@ -4492,6 +4511,22 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     })
                 }),
             ));
+            // the button that folds the groups, at the right of the bar while the list is in groups (issue 4637)
+            let groups_shown = !bar_hidden.iter().any(|k| k == "groups");
+            rows.push(sub_icon(
+                &pp,
+                L::ChevronsDownUp,
+                t!("Tüm grupları daralt / genişlet"),
+                Some(t!("Liste gruplara ayrılınca araç çubuğunun sağında görünür")),
+                switch("tb-groups", &pp, groups_shown, move |_, cx| {
+                    settings::update(cx, |s| {
+                        s.toolbar_hidden.retain(|k| k != "groups");
+                        if groups_shown {
+                            s.toolbar_hidden.push("groups".to_string());
+                        }
+                    })
+                }),
+            ));
             rows.push(more_hidden_row(&pp, &bar_hidden));
             let with_line = bar_order.clone();
             rows.push(sub(
@@ -7296,6 +7331,23 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             cx,
         ),
     ];
+    // The "What's new" tab after an update: its switch (on by default), and a row that opens the page of this version again when it has one
+    let mut own_updates = own_updates;
+    own_updates.push(card(
+        p,
+        L::Sparkles,
+        t!("Güncellemeden sonra yenilikleri göster"),
+        Some(t!("Güncellemeden sonra açılan ilk pencerede, yeni sürümün getirdiklerini anlatan bir sekme bir kez açılır.")),
+        sw("whats-new", p, s.show_whats_new, |s, v| s.show_whats_new = v),
+    ));
+    if crate::whats_new::has_page_for_running_version() {
+        // (deferred: this click runs inside the window's update, which the workspace's own window update cannot nest in)
+        own_updates.push(link_row(p, "whats-new-open", L::Sparkles, t!("Yenilikler"), Some(t!("Bu sürümde neler yeni, bir sekmede.")), |_, cx| {
+            cx.defer(|cx| {
+                crate::workspace::show_whats_new(cx);
+            });
+        }));
+    }
     // (after the update card: the wordmark, the version, the update card)
     v.splice(3..3, own_updates);
     v
@@ -7792,6 +7844,17 @@ mod search_tests {
         assert_eq!(titles("zoom"), vec!["Simge büyütme"]);
         assert_eq!(titles("folder size"), vec!["Klasör boyutlarını hesapla"]);
         assert_eq!(titles("şeffaf"), vec!["Düz arka plan"]);
+    }
+
+    /// Issue 4694: "weather" found the whole "Start, search, weather" page through its blurb, in page order, with the one weather
+    /// setting at the bottom. The settings that name the words themselves come first; the page's others still follow.
+    #[test]
+    fn a_setting_that_names_the_words_comes_before_those_its_page_names() {
+        let f = |title: &str| Found { title: title.into(), desc: None, sub: Sub::DockLeft, expander: None };
+        let all = vec![f("Başlat düğmesi"), f("Arama kutusu"), f("Hava durumu şehri")];
+        let titles = matching(all, "weather").into_iter().map(|f| f.title).collect::<Vec<_>>();
+        assert_eq!(titles.first().map(String::as_str), Some("Hava durumu şehri"), "{titles:?}");
+        assert_eq!(titles.len(), 3, "the page's other settings are still found: {titles:?}");
     }
 
     /// Issue 3448: a setting is found by the name of the sub-page it lives on, although its own title and description never

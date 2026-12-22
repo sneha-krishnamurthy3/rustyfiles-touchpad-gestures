@@ -6,6 +6,9 @@
 //!   surface for a line of text, the Start panel's notice needs its panel open).
 //! * COMING TO THE FRONT: a click that brings a running app's window forward gives the icon one quick pulse, so the click is answered
 //!   even when the window was already nearly in front.
+//! * ASKING FOR ATTENTION (Settings › Dock, off by default): an app whose window flashes bounces like a start, again and again, until the
+//!   window is looked at or ten seconds pass. The dot (`rf_win::dock::attention`) stays after that: a dock that never rests would be a
+//!   nuisance.
 //! * MINIMISING: a click on the app that is in front, which minimises it, dips the icon.
 //!
 //! Everything that is a rule is a pure function with a test (which answer a click gets, the curves, when the starting mark ends); the
@@ -22,6 +25,9 @@ pub const BOUNCE_PEAK_2: f32 = 4.0;
 pub const BOUNCE_MS: u64 = 780;
 /// Where the first bounce ends and the second starts (a fraction of the whole).
 const BOUNCE_SPLIT: f32 = 0.56;
+/// For an app that asks for attention: from one double bounce to the next, and how long the bouncing goes on.
+pub const ATTENTION_PERIOD_MS: u64 = 1_500;
+pub const ATTENTION_MS: u64 = 10_000;
 /// The pulse: how much bigger the icon gets (a fraction of its width) and how long it takes.
 pub const PULSE_GROW: f32 = 0.10;
 pub const PULSE_MS: u64 = 240;
@@ -74,6 +80,7 @@ pub enum Motion {
     Pulse,
     Dip,
     Shake,
+    Attention,
 }
 
 impl Motion {
@@ -83,6 +90,7 @@ impl Motion {
             Motion::Pulse => PULSE_MS,
             Motion::Dip => DIP_MS,
             Motion::Shake => SHAKE_MS,
+            Motion::Attention => ATTENTION_MS,
         }
     }
 
@@ -160,6 +168,8 @@ pub fn pose_of(motion: Motion, ms: u64) -> Pose {
         Motion::Pulse => Pose { grow: pulse_grow(ms), ..Pose::default() },
         Motion::Dip => Pose { up: -dip_depth(ms), ..Pose::default() },
         Motion::Shake => Pose { dx: shake_dx(ms), ..Pose::default() },
+        Motion::Attention if ms < ATTENTION_MS => Pose { up: bounce_height(ms % ATTENTION_PERIOD_MS), ..Pose::default() },
+        Motion::Attention => Pose::default(),
     }
 }
 
@@ -244,6 +254,21 @@ impl Feedback {
             e.starting = Some(now);
         }
         e.motion = animate.then(|| (Motion::of(answer), now));
+    }
+
+    /// The apps asking for attention went from `before` to `wanting` at `now`: a new one starts bouncing, one no longer asking stops.
+    pub fn attention(&mut self, before: &[String], wanting: &[String], now: u64, animate: bool) {
+        for key in before.iter().filter(|k| !wanting.contains(k)) {
+            if let Some(e) = self.entries.get_mut(key) {
+                if matches!(e.motion, Some((Motion::Attention, _))) {
+                    e.motion = None;
+                }
+            }
+        }
+        for key in wanting.iter().filter(|k| animate && !before.contains(k)) {
+            let e = self.entries.entry(key.clone()).or_insert(Entry { motion: None, starting: None, failed: None });
+            e.motion = Some((Motion::Attention, now));
+        }
     }
 
     /// A start of this app is under way (and has not timed out).
@@ -445,6 +470,30 @@ mod tests {
         }
         let (alpha, size) = mark_look(1.0);
         assert!((alpha - 1.0).abs() < 1e-5 && (size - 1.15).abs() < 1e-5);
+    }
+
+    #[test]
+    fn an_app_that_starts_wanting_attention_bounces_again_and_again_until_seen_or_ten_seconds() {
+        let mut f = Feedback::default();
+        let chat = vec!["run:chat".to_string()];
+        f.attention(&[], &chat, 100, true);
+        assert!(f.pose("run:chat", 100 + 200).up > 0.0, "up in the first bounce");
+        assert_eq!(f.pose("run:chat", 100 + ATTENTION_PERIOD_MS - 100).up, 0.0, "rests between bounces");
+        assert!(f.pose("run:chat", 100 + ATTENTION_PERIOD_MS + 200).up > 0.0, "and bounces again");
+        assert!(f.active(100 + ATTENTION_PERIOD_MS - 100, true), "frames go on through the rest");
+        assert_eq!(f.pose("run:chat", 100 + ATTENTION_MS + 200).up, 0.0, "stops by itself");
+        assert!(!f.active(100 + ATTENTION_MS, true));
+
+        // still wanting: no restart; seen: stops at once
+        f.attention(&chat, &chat, 100 + ATTENTION_MS, true);
+        assert!(!f.active(100 + ATTENTION_MS, true), "the same request does not start it over");
+        f.attention(&[], &chat, 50_000, true);
+        f.attention(&chat, &[], 50_100, true);
+        assert_eq!(f.pose("run:chat", 50_200).up, 0.0);
+
+        // animations off: nothing moves
+        f.attention(&[], &chat, 60_000, false);
+        assert_eq!(f.pose("run:chat", 60_200).up, 0.0);
     }
 
     #[test]

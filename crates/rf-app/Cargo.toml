@@ -21,6 +21,7 @@ ureq = { version = "~3.5", features = ["socks-proxy", "win-system-proxy"] }
 sha2.workspace = true
 rf-core.workspace = true
 rf-i18n.workspace = true
+rf-settings.workspace = true
 # the Open/Save dialog request types (the DLL itself is a separate build output)
 rf-dialog = { path = "../rf-dialog" }
 rf-archive.workspace = true

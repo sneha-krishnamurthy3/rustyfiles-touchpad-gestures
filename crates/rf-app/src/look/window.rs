@@ -53,6 +53,9 @@ pub struct LookWindow {
     pub(crate) title: SharedString,
     pub(crate) pinned: bool,
     pub(crate) topmost: bool,
+    /// True once this preview has been the active foreground window (the activation observer handles
+    /// deactivation from then on; see `opener_watch_step`, issue 4445).
+    was_active: bool,
     /// Başlık çubuğu içeriğin üstünde durur ve kendiliğinden gizlenir (resim, video).
     pub(crate) overlay_titlebar: bool,
     /// The bar over the content is on the screen (only for `overlay_titlebar`; the other bar is always there).
@@ -86,6 +89,25 @@ pub struct LookWindow {
     user_size: Option<(f32, f32)>,
     /// Az önce biz boyutladık: bu süre içindeki boyut değişikliği bizimdir, kullanıcının değil.
     resizing_until: Option<std::time::Instant>,
+}
+
+/// Decision for the fallback foreground watcher that runs while a preview has not yet been active
+/// (either "focus on open" is off, issue 235, or Windows refused activation, issue 4445).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpenerWatch {
+    KeepWatching,
+    HandOff,
+    Close,
+}
+
+fn opener_watch_step(front: isize, hwnd: isize, opener: isize, was_active: bool, pinned: bool, close_on_lost_focus: bool) -> OpenerWatch {
+    if was_active || front == hwnd {
+        return OpenerWatch::HandOff;
+    }
+    if front != 0 && front != opener && !pinned && close_on_lost_focus {
+        return OpenerWatch::Close;
+    }
+    OpenerWatch::KeepWatching
 }
 
 /// Whether fitting the next file changes the window size enough to see. A frame or two of
@@ -206,6 +228,7 @@ impl LookWindow {
     ) -> Self {
         let mut subs = vec![cx.observe_window_activation(window, |this: &mut Self, window, cx| {
             if window.is_window_active() {
+                this.was_active = true;
                 // tıklanınca ya da öne gelince tuşlar (Esc, Boşluk, F11…) bu pencereye gelsin
                 window.focus(&this.focus, cx);
                 return;
@@ -244,29 +267,35 @@ impl LookWindow {
             window.focus(&focus, cx);
         }
         let hwnd = hwnd_of(window);
-        // Opened without the keyboard ("focus on open" off), the window is never active, so it never stops being active either and
-        // "close when another window is activated" did nothing (issue 235). Until it has been in front once, the window that was in
-        // front when it opened (the file manager) is watched instead: another one coming forward closes it.
-        if !cx.global::<LookSettings>().look_focus_on_open {
-            let opener = rf_win::window::foreground();
+        let was_active = window.is_window_active();
+        // Opened without the keyboard ("focus on open" off, issue 235), or if Windows refused to
+        // activate the preview even with "focus on open" on (issue 4445), the window is never
+        // active so observe_window_activation never fires deactivation. Until it has been in front
+        // once, watch the window that was in front when it opened (the file manager) so another
+        // window coming forward still closes it.
+        let opener = rf_win::window::foreground();
+        if !was_active && opener != 0 && opener != hwnd {
             cx.spawn_in(window, async move |this, cx| {
                 loop {
                     cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
                     let front = rf_win::window::foreground();
-                    if front == hwnd {
-                        // in front once: the activation observer above takes over
-                        return;
-                    }
-                    let gone = front != 0 && front != opener;
-                    let close = this
-                        .update(cx, |this, cx| gone && !this.pinned && cx.global::<LookSettings>().look_close_on_lost_focus)
-                        .unwrap_or(false);
-                    if this.upgrade().is_none() {
-                        return;
-                    }
-                    if close {
-                        let _ = cx.update(|window, _| window.remove_window());
-                        return;
+                    let step = this.update(cx, |this, cx| {
+                        opener_watch_step(
+                            front,
+                            hwnd,
+                            opener,
+                            this.was_active,
+                            this.pinned,
+                            cx.global::<LookSettings>().look_close_on_lost_focus,
+                        )
+                    });
+                    match step {
+                        Ok(OpenerWatch::Close) => {
+                            let _ = cx.update(|window, _| window.remove_window());
+                            return;
+                        }
+                        Ok(OpenerWatch::HandOff) | Err(_) => return,
+                        Ok(OpenerWatch::KeepWatching) => {}
                     }
                 }
             })
@@ -279,6 +308,7 @@ impl LookWindow {
             title,
             pinned: false,
             topmost,
+            was_active,
             overlay_titlebar: false,
             chrome_shown: false,
             more_open: false,
@@ -939,7 +969,7 @@ impl Render for LookWindow {
 
 #[cfg(test)]
 mod tests {
-    use super::{BAR_AWAY_LOOKS, BarAway, should_reload, size_changes};
+    use super::{BAR_AWAY_LOOKS, BarAway, OpenerWatch, opener_watch_step, should_reload, size_changes};
 
     #[test]
     fn the_bar_goes_after_the_pointer_was_away_a_few_looks_in_a_row() {
@@ -984,6 +1014,20 @@ mod tests {
         assert!(should_reload(true, true, true, true));
         // klasörde başka bir dosya değişti
         assert!(!should_reload(true, true, true, false));
+    }
+
+    #[test]
+    fn opener_watcher_hands_off_after_activation_and_closes_if_unactivated_window_loses_opener() {
+        // Preview never activated; opener still in front -> keep watching.
+        assert_eq!(opener_watch_step(10, 20, 10, false, false, true), OpenerWatch::KeepWatching);
+        // Another app came forward while preview never got focus -> close it (issue 4445 / 235).
+        assert_eq!(opener_watch_step(30, 20, 10, false, false, true), OpenerWatch::Close);
+        // Pinned or close-on-lost-focus off -> never close.
+        assert_eq!(opener_watch_step(30, 20, 10, false, true, true), OpenerWatch::KeepWatching);
+        assert_eq!(opener_watch_step(30, 20, 10, false, false, false), OpenerWatch::KeepWatching);
+        // Preview became foreground (front == hwnd) or was already active once -> hand off to observe_window_activation.
+        assert_eq!(opener_watch_step(20, 20, 10, false, false, true), OpenerWatch::HandOff);
+        assert_eq!(opener_watch_step(30, 20, 10, true, false, true), OpenerWatch::HandOff);
     }
 }
 

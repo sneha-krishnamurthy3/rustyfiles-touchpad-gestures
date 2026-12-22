@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Què s'obre a l'inici, obertura en iniciar la sessió, execució en segon pla",
 "Which app opens which file": "Quina aplicació obre cada fitxer",
 "git could not be started": "No s'ha pogut iniciar git",
-"macOS integration": "Integració amb macOS"
+"macOS integration": "Integració amb macOS",
+"Open disk images as Finder does": "Obre les imatges de disc com ho fa el Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Un .dmg s’obre en la seva pròpia finestra del Finder, amb el seu fons i disposició (l’instal·lador d’una app, per exemple). Desactivat: el disc s’obre aquí com una carpeta.",
+"Searching…": "S’està cercant…",
+"Nothing found": "No s’ha trobat res",
+"Services": "Serveis",
+"No files or folders found": "No s’han trobat fitxers ni carpetes",
+"Search files and folders": "Cerca fitxers i carpetes",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Un camp de cerca sobre qualsevol app que estigui al davant: troba fitxers i carpetes pel nom. Retorn obre l’element, ⌘Retorn el mostra a la seva carpeta.",
+"Shortcut that opens HyperSearch": "Drecera que obre HyperSearch",
+"It works from any app while rustyfiles is running.": "Funciona des de qualsevol app mentre rustyfiles s’executa.",
+"git config failed": "git config ha fallat",
+"git config gave an incomplete answer": "git config ha donat una resposta incompleta",
+"A filter in the repository's settings cannot be switched off safely: %@": "Un filtre de la configuració del repositori no es pot desactivar amb seguretat: %@"
 }

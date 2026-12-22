@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Mi nyílik meg induláskor, megnyitás bejelentkezéskor, futás a háttérben",
 "Which app opens which file": "Melyik alkalmazás melyik fájlt nyitja meg",
 "git could not be started": "A git nem indítható el",
-"macOS integration": "macOS-integráció"
+"macOS integration": "macOS-integráció",
+"Open disk images as Finder does": "Lemezképek megnyitása a Finderhez hasonlóan",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "A .dmg saját Finder-ablakban nyílik meg a hátterével és elrendezésével (például egy app telepítője). Ki: a lemez itt nyílik meg, mint egy mappa.",
+"Searching…": "Keresés…",
+"Nothing found": "Nincs találat",
+"Services": "Szolgáltatások",
+"No files or folders found": "Nem található fájl vagy mappa",
+"Search files and folders": "Fájlok és mappák keresése",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Keresőmező az éppen elöl lévő app fölött: név alapján talál fájlokat és mappákat. A Return megnyitja az elemet, a ⌘Return megmutatja a mappájában.",
+"Shortcut that opens HyperSearch": "A HyperSearch-öt megnyitó billentyűparancs",
+"It works from any app while rustyfiles is running.": "Bármelyik appból működik, amíg a rustyfiles fut.",
+"git config failed": "A git config nem sikerült",
+"git config gave an incomplete answer": "A git config hiányos választ adott",
+"A filter in the repository's settings cannot be switched off safely: %@": "A tároló beállításaiban lévő egyik szűrő nem kapcsolható ki biztonságosan: %@"
 }

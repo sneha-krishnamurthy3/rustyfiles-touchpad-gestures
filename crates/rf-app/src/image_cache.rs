@@ -1102,6 +1102,13 @@ fn is_windows_default_folder_resource(dll_lower: &str, index: i32) -> bool {
     }
 }
 
+/// Whether an icon out of `OneDrive.exe` is a folder colour the user picked in OneDrive's "Folder colour" menu (issue 4699), not
+/// OneDrive's own sync stamp (issue 2496). In OneDrive 26.218, as the reporter listed them: icons 0-7 are the stamps, 8-67 the
+/// colours, 68 the Microsoft 365 logo (not checked on this PC, which has no OneDrive).
+fn onedrive_folder_colour(index: i32) -> bool {
+    (8..=67).contains(&index)
+}
+
 /// Whether `info` from `desktop.ini` represents a real, present user-chosen folder icon rather than
 /// a built-in Windows folder type (`Music`, `Pictures`, ...) or OneDrive's automatic sync stamp.
 fn folder_icon_is_real(info: &rf_win::folder_custom::FolderIcon, folder: &Path) -> bool {
@@ -1115,7 +1122,8 @@ fn folder_icon_is_real(info: &rf_win::folder_custom::FolderIcon, folder: &Path) 
         return false;
     }
     let file_name = raw.file_name().and_then(|n| n.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
-    if file_name == "onedrive.exe" {
+    // (OneDrive's sync stamp is left out; a folder colour picked in OneDrive's menu goes through the same checks as any icon)
+    if file_name == "onedrive.exe" && !onedrive_folder_colour(info.index) {
         return false;
     }
     let is_sys_dll = matches!(file_name.as_str(), "imageres.dll" | "shell32.dll" | "windows.storage.dll");
@@ -1455,5 +1463,14 @@ mod tests {
         assert!(!folder_icon_shows_on_pin(&icon(r"%SystemRoot%\System32\shell32.dll", 3, false), root), "the plain folder");
         assert!(!folder_icon_shows_on_pin(&icon(r"C:\Program Files\Microsoft OneDrive\OneDrive.exe", 7, false), root), "the OneDrive stamp");
         assert!(!folder_icon_shows_on_pin(&icon(r"D:\gone\my.ico", 0, false), root), "a missing icon file");
+    }
+
+    /// Issue 4699: a colour picked in OneDrive's "Folder colour" menu is an icon of OneDrive.exe too, but not its sync stamp.
+    #[test]
+    fn a_onedrive_folder_colour_is_not_taken_for_its_sync_stamp() {
+        assert!(super::onedrive_folder_colour(45), "the reporter's colour, OneDrive.exe,45");
+        assert!(super::onedrive_folder_colour(8) && super::onedrive_folder_colour(67));
+        assert!(!super::onedrive_folder_colour(7) && !super::onedrive_folder_colour(0), "the stamps");
+        assert!(!super::onedrive_folder_colour(68), "the Microsoft 365 logo");
     }
 }

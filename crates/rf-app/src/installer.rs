@@ -3,6 +3,7 @@
 //! A copy that wasn't installed by Velopack (a dev build, scripts/install.ps1) runs without
 //! updates.
 
+use crate::settings::SettingsExt as _;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;

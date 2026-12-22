@@ -13,6 +13,8 @@ pub struct Palette {
     pub titlebar_bg: Hsla,
     pub sidebar_bg: Hsla,
     pub content_bg: Hsla,
+    /// Optional address bar background from `theme.toml` (`address_bar_bg`, issue 4162); falls back to `content_bg`.
+    pub address_bar_bg: Option<Hsla>,
     pub address_bg: Hsla,
     pub toolbar_bg: Hsla,
     /// Opaque surface for menus, dialogs and inputs that float over other content.
@@ -144,6 +146,7 @@ impl Palette {
             titlebar_bg: hexa(0xEBEBEB, 0.0),
             sidebar_bg: hexa(0xFFFFFF, 0.0),
             content_bg: hexa(0xFFFFFF, 0.50),
+            address_bar_bg: None,
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
             card_bg: hex(0xF9F9F9),
@@ -175,6 +178,7 @@ impl Palette {
             titlebar_bg: hexa(0x000000, 0.0),
             sidebar_bg: hexa(0x000000, 0.0),
             content_bg: hex(0x000000),
+            address_bar_bg: None,
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
             card_bg: hex(0x0A0A0A),
@@ -206,6 +210,7 @@ impl Palette {
             // darker than Fluent's LayerFill (#3A3A3A 30%), close to Explorer's content pane
             // (~#1B1B1B over Mica): calmer, less desktop tint behind the files
             content_bg: hexa(0x141414, 0.45),
+            address_bar_bg: None,
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
             card_bg: hex(0x2C2C2C),
@@ -345,6 +350,11 @@ impl Palette {
     pub fn matte(mut self) -> Self {
         self.window_bg = solid_window_bg(&self, black_popups());
         self
+    }
+
+    /// Address bar background: `address_bar_bg` from `theme.toml` when set, else `content_bg` (issue 4162).
+    pub fn address_bar_fill(&self) -> Hsla {
+        self.address_bar_bg.unwrap_or(self.content_bg)
     }
 }
 

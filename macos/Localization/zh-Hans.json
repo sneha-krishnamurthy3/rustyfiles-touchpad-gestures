@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "启动时打开的内容、登录时打开、后台运行",
 "Which app opens which file": "哪个应用打开哪个文件",
 "git could not be started": "无法启动 git",
-"macOS integration": "macOS 集成"
+"macOS integration": "macOS 集成",
+"Open disk images as Finder does": "像 Finder 一样打开磁盘映像",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg 在自己的 Finder 窗口中打开，带有其背景和布局（例如某个 App 的安装器）。关闭时：磁盘在这里像文件夹一样打开。",
+"Searching…": "正在搜索…",
+"Nothing found": "未找到任何内容",
+"Services": "服务",
+"No files or folders found": "未找到文件或文件夹",
+"Search files and folders": "搜索文件和文件夹",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "浮在前台任意 App 之上的搜索栏：按名称查找文件和文件夹。Return 打开项目，⌘Return 在其文件夹中显示。",
+"Shortcut that opens HyperSearch": "打开 HyperSearch 的快捷键",
+"It works from any app while rustyfiles is running.": "只要 rustyfiles 在运行，就能在任何 App 中使用。",
+"git config failed": "git config 失败",
+"git config gave an incomplete answer": "git config 返回的结果不完整",
+"A filter in the repository's settings cannot be switched off safely: %@": "无法安全关闭仓库设置中的某个过滤器：%@"
 }

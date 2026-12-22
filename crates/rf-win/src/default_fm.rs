@@ -236,6 +236,9 @@ pub fn open_place_in_explorer(arg: &str) -> bool {
         ..Default::default()
     };
     crate::shell::ensure_com();
+    // This process is windowless and ends at once. Without the handover Explorer cannot take the foreground and Control Panel
+    // opens behind the window in front (issue 4557). The value is ASFW_ANY so whichever process shows the window may come forward.
+    let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(u32::MAX) };
     // SAFETY: the strings outlive the call; `info` is set up as the API asks.
     unsafe { ShellExecuteExW(&mut info) }.is_ok()
 }

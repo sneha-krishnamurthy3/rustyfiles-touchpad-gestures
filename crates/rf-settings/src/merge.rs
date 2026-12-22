@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn the_real_settings_a_desktop_switch_from_one_writer_and_a_session_from_another() {
-        use crate::settings::Settings;
+        use crate::Settings;
         // the old process holds the defaults; another writer turned the desktop cover on (and a newer build added a key)
         let old_base = Table::try_from(Settings::default()).unwrap();
         let mut file = old_base.clone();
@@ -426,7 +426,7 @@ mod tests {
 
     #[test]
     fn the_real_settings_write_nothing_when_nothing_changed() {
-        use crate::settings::Settings;
+        use crate::Settings;
         let base = Table::try_from(Settings::default()).unwrap();
         let mine = Table::try_from(Settings::default()).unwrap();
         assert!(changes(&base, &mine).is_empty());

@@ -323,6 +323,11 @@ fn recycle_what_fits(
         // (a half that was cancelled or stopped ends the work: the rest is not started behind the user's back)
         Ok(halves(still, false, pass, there, spared)? && halves(second, false, pass, there, spared)?)
     }
+    // (nothing fits: every item was set aside as too large before this call, and a pass over zero items is an engine error,
+    //  E_UNEXPECTED, not a refusal; returning it here would stop the caller from asking about the spared items at all)
+    if paths.is_empty() {
+        return Ok(true);
+    }
     match pass(paths)? {
         Pass::Done(ok) => return Ok(ok),
         Pass::Refused => {}
@@ -1428,6 +1433,13 @@ mod tests {
         );
         assert!(matches!(ok, Ok(false)));
         assert_eq!(tries, [3, 1], "the second half must not run after a cancelled first");
+
+        // nothing fits (every item was set aside as too large by the caller): no pass runs at all, because a pass over
+        // zero items is an engine error (E_UNEXPECTED), and the caller's ask about the spared items must still happen
+        let mut spare_all = Vec::new();
+        let mut ran = 0;
+        let ok = recycle_what_fits(&[], &mut |_: &[PathBuf]| { ran += 1; Ok(Pass::Done(true)) }, &no_bin, &|_: &Path| true, &mut spare_all);
+        assert!(matches!(ok, Ok(true)) && ran == 0, "an empty pass must not run");
     }
 
     /// Issue 3806: what a delete "to the Recycle Bin" does with an item that cannot go there. Three files are deleted in one go: two

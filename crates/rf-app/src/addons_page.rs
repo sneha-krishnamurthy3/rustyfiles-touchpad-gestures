@@ -8,6 +8,7 @@
 //! HyperDownload is not downloading anything. An update stops the running add-on first and starts it again after ([`install_blocking`]),
 //! so the new version is the one that runs.
 
+use crate::settings::SettingsExt as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

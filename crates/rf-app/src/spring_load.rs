@@ -5,9 +5,29 @@
 //! passed in so it is tested without waiting. [`hover`] is what a drop target calls from its drag-move listener: it feeds the machine,
 //! starts the one timer task of a rest, and lets the target's own `open` run when the delay is over.
 
-use gpui_kit::{App, DragMoveEvent, ExternalPaths, Global, Hsla, Window};
+use gpui_kit::{App, DragMoveEvent, EntityId, ExternalPaths, Global, Hsla, Window};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Identifies the specific drop-target surface/row that owns a spring-load rest.
+///
+/// WHY (issue 4576): a folder can appear in more than one drop target at once (for example
+/// `Downloads` in both the sidebar and the file list, a pinned drive also shown under Drives, a
+/// folder visible in both the sidebar tree and the file list, or two split panes showing the same
+/// folder). Every `on_drag_move` listener hears every move, so keying a rest by path alone let an
+/// off-hover copy of the same path call `leave` and cancel the hovered copy's rest on every event,
+/// making the highlight flicker and preventing the folder from opening.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Slot {
+    /// A folder row inside a specific `FolderView` pane.
+    List(EntityId),
+    /// A specific node row inside a `SidebarTree`.
+    Tree(EntityId, usize),
+    /// A breadcrumb segment inside a `Workspace` address bar.
+    Crumb(EntityId, usize),
+    /// A sidebar entry (pinned folder, drive, cloud root) inside a `Workspace`.
+    Sidebar(EntityId, usize),
+}
 
 /// How long files rest on a folder before it opens. Finder's default is about this (a bit under a second): shorter opens folders
 /// that were only crossed on the way to another, longer feels like nothing happens.
@@ -27,6 +47,7 @@ pub struct SpringMachine {
 }
 
 struct Rest {
+    slot: Slot,
     target: PathBuf,
     since: Instant,
     anchor: (f32, f32),
@@ -89,9 +110,10 @@ pub(crate) fn can_open(sources: &[PathBuf], target: &Path) -> bool {
 }
 
 impl SpringMachine {
-    /// The pointer is at `pos` over `target` while files are dragged.
-    pub fn over(&mut self, target: &Path, pos: (f32, f32), now: Instant) -> Over {
+    /// The pointer is at `pos` over `target` in `slot` while files are dragged.
+    pub(crate) fn over(&mut self, slot: Slot, target: &Path, pos: (f32, f32), now: Instant) -> Over {
         if let Some(r) = self.rest.as_mut()
+            && r.slot == slot
             && same_path(&r.target, target)
         {
             let (dx, dy) = (pos.0 - r.anchor.0, pos.1 - r.anchor.1);
@@ -109,13 +131,13 @@ impl SpringMachine {
             return Over::Same;
         }
         self.epoch += 1;
-        self.rest = Some(Rest { target: target.to_path_buf(), since: now, anchor: pos, fired: false });
+        self.rest = Some(Rest { slot, target: target.to_path_buf(), since: now, anchor: pos, fired: false });
         Over::Armed(self.epoch)
     }
 
-    /// The pointer is not over `target` (any more).
-    pub fn leave(&mut self, target: &Path) {
-        if self.rest.as_ref().is_some_and(|r| same_path(&r.target, target)) {
+    /// The pointer is not over `target` in `slot` (any more).
+    pub(crate) fn leave(&mut self, slot: Slot, target: &Path) {
+        if self.rest.as_ref().is_some_and(|r| r.slot == slot && same_path(&r.target, target)) {
             self.end();
         }
     }
@@ -141,9 +163,9 @@ impl SpringMachine {
         }
     }
 
-    /// How far (0 to 1) the wait on `target` has come, for the cue; `None` when it is not waited on.
-    pub fn progress(&self, target: &Path, now: Instant) -> Option<f32> {
-        let r = self.rest.as_ref().filter(|r| !r.fired && same_path(&r.target, target))?;
+    /// How far (0 to 1) the wait on `target` in `slot` has come, for the cue; `None` when it is not waited on.
+    pub(crate) fn progress(&self, slot: Slot, target: &Path, now: Instant) -> Option<f32> {
+        let r = self.rest.as_ref().filter(|r| !r.fired && r.slot == slot && same_path(&r.target, target))?;
         Some((now.saturating_duration_since(r.since).as_secs_f32() / SPRING_DELAY.as_secs_f32()).min(1.))
     }
 }
@@ -153,23 +175,23 @@ struct SpringGlobal(SpringMachine);
 
 impl Global for SpringGlobal {}
 
-/// The growing accent fill while `target` is actively being waited on to spring-open; `None` otherwise.
-pub(crate) fn active_cue(target: &Path, accent: Hsla, cx: &App) -> Option<Hsla> {
+/// The growing accent fill while `target` in `slot` is actively being waited on to spring-open; `None` otherwise.
+pub(crate) fn active_cue(slot: Slot, target: &Path, accent: Hsla, cx: &App) -> Option<Hsla> {
     cx.try_global::<SpringGlobal>()
-        .and_then(|g| g.0.progress(target, Instant::now()))
+        .and_then(|g| g.0.progress(slot, target, Instant::now()))
         .map(|t| accent.opacity(0.12 + 0.38 * t))
 }
 
 /// The fill of a folder waited on, growing toward the accent while the delay runs; `base` (the ordinary drop fill) when it is not.
 /// Read by a target's drag-over style.
-pub(crate) fn cue(target: &Path, base: Hsla, accent: Hsla, cx: &App) -> Hsla {
-    active_cue(target, accent, cx).unwrap_or(base)
+pub(crate) fn cue(slot: Slot, target: &Path, base: Hsla, accent: Hsla, cx: &App) -> Hsla {
+    active_cue(slot, target, accent, cx).unwrap_or(base)
 }
 
 /// Called by a drop target of files from its drag-move listener (`inside`: the pointer is over it). When the rest on `target`
 /// lasts [`SPRING_DELAY`], `open` runs (it opens the folder in the surface the target belongs to). Does nothing while the setting
 /// is off, or when `target` is one of the dragged folders or inside one.
-pub(crate) fn hover<F>(target: &Path, ev: &DragMoveEvent<ExternalPaths>, inside: bool, window: &mut Window, cx: &mut App, open: &F)
+pub(crate) fn hover<F>(slot: Slot, target: &Path, ev: &DragMoveEvent<ExternalPaths>, inside: bool, window: &mut Window, cx: &mut App, open: &F)
 where
     F: Fn(&mut Window, &mut App) + Clone + 'static,
 {
@@ -178,7 +200,7 @@ where
     }
     if !inside {
         if cx.has_global::<SpringGlobal>() {
-            cx.global_mut::<SpringGlobal>().0.leave(target);
+            cx.global_mut::<SpringGlobal>().0.leave(slot, target);
         }
         return;
     }
@@ -187,7 +209,7 @@ where
         return;
     }
     let pos = ev.event.position;
-    let armed = cx.default_global::<SpringGlobal>().0.over(target, (f32::from(pos.x), f32::from(pos.y)), Instant::now());
+    let armed = cx.default_global::<SpringGlobal>().0.over(slot, target, (f32::from(pos.x), f32::from(pos.y)), Instant::now());
     let Over::Armed(epoch) = armed else { return };
     let open = open.clone();
     window
@@ -235,20 +257,24 @@ mod tests {
         }
     }
 
+    fn list_slot(id: u64) -> Slot {
+        Slot::List(EntityId::from(id))
+    }
+
     #[test]
     fn fires_after_the_delay_on_the_same_target() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        let e = armed(m.over(Path::new(r"C:\a"), (10., 10.), t0));
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        let e = armed(m.over(s, Path::new(r"C:\a"), (10., 10.), t0));
         assert!(matches!(m.tick(e, at(100, t0)), Tick::Wait(_)));
-        assert_eq!(m.over(Path::new(r"C:\a"), (12., 11.), at(300, t0)), Over::Same);
+        assert_eq!(m.over(s, Path::new(r"C:\a"), (12., 11.), at(300, t0)), Over::Same);
         assert_eq!(m.tick(e, at(700, t0)), Tick::Fire);
     }
 
     #[test]
     fn a_new_target_starts_the_wait_again_and_ends_the_old_timer() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        let e1 = armed(m.over(Path::new(r"C:\a"), (10., 10.), t0));
-        let e2 = armed(m.over(Path::new(r"C:\b"), (10., 10.), at(500, t0)));
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        let e1 = armed(m.over(s, Path::new(r"C:\a"), (10., 10.), t0));
+        let e2 = armed(m.over(s, Path::new(r"C:\b"), (10., 10.), at(500, t0)));
         assert_eq!(m.tick(e1, at(700, t0)), Tick::Stop, "the first folder's timer is dead");
         assert!(matches!(m.tick(e2, at(900, t0)), Tick::Wait(_)), "the second has waited only 400 ms");
         assert_eq!(m.tick(e2, at(1200, t0)), Tick::Fire);
@@ -256,10 +282,10 @@ mod tests {
 
     #[test]
     fn a_big_move_on_the_same_target_waits_again_but_a_small_one_does_not() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        let e = armed(m.over(Path::new(r"C:\a"), (0., 0.), t0));
-        assert_eq!(m.over(Path::new(r"C:\a"), (3., 3.), at(400, t0)), Over::Same);
-        assert_eq!(m.over(Path::new(r"C:\a"), (30., 0.), at(500, t0)), Over::Same);
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        let e = armed(m.over(s, Path::new(r"C:\a"), (0., 0.), t0));
+        assert_eq!(m.over(s, Path::new(r"C:\a"), (3., 3.), at(400, t0)), Over::Same);
+        assert_eq!(m.over(s, Path::new(r"C:\a"), (30., 0.), at(500, t0)), Over::Same);
         // the same timer goes on, measuring from the move at 500 ms
         assert!(matches!(m.tick(e, at(700, t0)), Tick::Wait(_)));
         assert_eq!(m.tick(e, at(1200, t0)), Tick::Fire);
@@ -267,39 +293,90 @@ mod tests {
 
     #[test]
     fn it_does_not_fire_twice_for_the_same_rest() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        let e = armed(m.over(Path::new(r"C:\a"), (0., 0.), t0));
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        let e = armed(m.over(s, Path::new(r"C:\a"), (0., 0.), t0));
         assert_eq!(m.tick(e, at(700, t0)), Tick::Fire);
         assert_eq!(m.tick(e, at(1400, t0)), Tick::Stop);
-        assert_eq!(m.over(Path::new(r"C:\a"), (1., 1.), at(1500, t0)), Over::Same);
+        assert_eq!(m.over(s, Path::new(r"C:\a"), (1., 1.), at(1500, t0)), Over::Same);
         // a real move and a new rest on it is a new wish
-        let e2 = armed(m.over(Path::new(r"C:\a"), (40., 40.), at(1600, t0)));
+        let e2 = armed(m.over(s, Path::new(r"C:\a"), (40., 40.), at(1600, t0)));
         assert_ne!(e, e2);
         assert_eq!(m.tick(e2, at(2300, t0)), Tick::Fire);
     }
 
     #[test]
     fn leaving_or_ending_the_drag_cancels() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        let e = armed(m.over(Path::new(r"C:\a"), (0., 0.), t0));
-        m.leave(Path::new(r"C:\other"));
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        let e = armed(m.over(s, Path::new(r"C:\a"), (0., 0.), t0));
+        m.leave(s, Path::new(r"C:\other"));
         assert!(matches!(m.tick(e, at(100, t0)), Tick::Wait(_)), "another target's leave is not ours");
-        m.leave(Path::new(r"c:\A"));
+        m.leave(s, Path::new(r"c:\A"));
         assert_eq!(m.tick(e, at(700, t0)), Tick::Stop);
-        let e = armed(m.over(Path::new(r"C:\a"), (0., 0.), at(800, t0)));
+        let e = armed(m.over(s, Path::new(r"C:\a"), (0., 0.), at(800, t0)));
         m.end();
         assert_eq!(m.tick(e, at(1600, t0)), Tick::Stop);
-        assert_eq!(m.progress(Path::new(r"C:\a"), at(1600, t0)), None);
+        assert_eq!(m.progress(s, Path::new(r"C:\a"), at(1600, t0)), None);
     }
 
     #[test]
     fn progress_grows_to_one_for_the_waited_folder_only() {
-        let (mut m, t0) = (SpringMachine::default(), Instant::now());
-        m.over(Path::new(r"C:\a"), (0., 0.), t0);
-        let half = m.progress(Path::new(r"C:\a"), at(350, t0)).unwrap();
+        let (mut m, t0, s) = (SpringMachine::default(), Instant::now(), list_slot(1));
+        m.over(s, Path::new(r"C:\a"), (0., 0.), t0);
+        let half = m.progress(s, Path::new(r"C:\a"), at(350, t0)).unwrap();
         assert!((half - 0.5).abs() < 0.01);
-        assert_eq!(m.progress(Path::new(r"C:\a"), at(5000, t0)), Some(1.));
-        assert_eq!(m.progress(Path::new(r"C:\b"), at(350, t0)), None);
+        assert_eq!(m.progress(s, Path::new(r"C:\a"), at(5000, t0)), Some(1.));
+        assert_eq!(m.progress(s, Path::new(r"C:\b"), at(350, t0)), None);
+    }
+
+    /// Issue 4576: a folder shown in more than one place at once (file list + sidebar pin +
+    /// sidebar tree + breadcrumb + split pane) must not have its off-hover copies cancel or
+    /// flicker the hovered copy's rest on every drag-move event.
+    #[test]
+    fn off_hover_copies_of_the_same_folder_do_not_cancel_the_active_rest() {
+        let (mut m, t0) = (SpringMachine::default(), Instant::now());
+        let downloads = Path::new(r"C:\Users\me\Downloads");
+        let list = Slot::List(EntityId::from(1u64));
+        let other_pane = Slot::List(EntityId::from(2u64));
+        let sidebar_pin = Slot::Sidebar(EntityId::from(3u64), 1);
+        let sidebar_drive = Slot::Sidebar(EntityId::from(3u64), 7);
+        let tree_row = Slot::Tree(EntityId::from(4u64), 12);
+        let crumb = Slot::Crumb(EntityId::from(3u64), 2);
+
+        let e = armed(m.over(list, downloads, (120., 80.), t0));
+
+        // Repeated DragOver dispatches invoke `leave` on every non-hovered copy of the same path
+        for other in [other_pane, sidebar_pin, sidebar_drive, tree_row, crumb] {
+            m.leave(other, downloads);
+        }
+
+        // The hovered copy keeps its progress smoothly; the other copies show no spring cue
+        let half = m.progress(list, downloads, at(350, t0)).unwrap();
+        assert!((half - 0.5).abs() < 0.01);
+        assert_eq!(m.progress(sidebar_pin, downloads, at(350, t0)), None);
+        assert_eq!(m.progress(tree_row, downloads, at(350, t0)), None);
+        assert_eq!(m.tick(e, at(700, t0)), Tick::Fire);
+    }
+
+    #[test]
+    fn moving_directly_between_two_copies_of_the_same_folder_works_in_either_dispatch_order() {
+        let (mut m, t0) = (SpringMachine::default(), Instant::now());
+        let downloads = Path::new(r"C:\Users\me\Downloads");
+        let list = Slot::List(EntityId::from(1u64));
+        let sidebar = Slot::Sidebar(EntityId::from(2u64), 0);
+
+        // Dispatch order 1: new slot's `over` runs before old slot's `leave`
+        let e1 = armed(m.over(list, downloads, (300., 80.), t0));
+        let e2 = armed(m.over(sidebar, downloads, (40., 80.), at(200, t0)));
+        m.leave(list, downloads);
+        assert_eq!(m.tick(e1, at(700, t0)), Tick::Stop);
+        assert_eq!(m.tick(e2, at(900, t0)), Tick::Fire);
+
+        // Dispatch order 2: two sidebar rows for the same drive (pinned C:\ and Drives C:\)
+        let drive_pin = Slot::Sidebar(EntityId::from(2u64), 2);
+        let drive_row = Slot::Sidebar(EntityId::from(2u64), 9);
+        let e3 = armed(m.over(drive_pin, Path::new(r"C:\"), (40., 120.), at(1000, t0)));
+        m.leave(drive_row, Path::new(r"C:\"));
+        assert_eq!(m.tick(e3, at(1700, t0)), Tick::Fire);
     }
 
     #[test]

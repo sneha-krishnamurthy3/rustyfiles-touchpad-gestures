@@ -631,6 +631,11 @@ pub fn sync(want: &[Spec]) {
             list().push(win);
         }
     }
+    // the screen's corners (Start, Show desktop) stay over the bar: it covers the whole edge, the corners included (issue 4486)
+    let bands: Vec<isize> = list().iter().map(|w| w.hwnd).collect();
+    for band in bands {
+        super::corners::stay_above(band);
+    }
 }
 
 /// Destroys all backdrop windows immediately (detaching any HyperGlass targets cleanly).

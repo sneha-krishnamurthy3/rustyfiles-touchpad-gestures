@@ -92,9 +92,7 @@ pub mod dock {
         }
     }
     pub mod size_pref {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-        #[serde(rename_all = "lowercase")]
-        pub enum DockSizePref { Small, #[default] Medium, Large, ExtraLarge }
+        pub use rf_settings::size_pref::*;
     }
     pub mod size_slider {
         use gpui_kit::*;

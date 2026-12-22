@@ -130,6 +130,26 @@ pub fn sync(want: &[(u32, Rect, f32)]) {
     log::info!("dock corners: {} window(s)", list().len());
 }
 
+/// Puts every corner window back just above `band` (one of the backdrop bar's windows, `band_backdrop.rs`) when the bar has come
+/// over it. Issue 4486: the bar is placed right behind the islands, which are raised again and again, so it ended up over the corners
+/// (made topmost once); a click pushed into the corner then hit the bar and opened the Dock's menu instead of Start. Just above the
+/// bar, not to the very top: what is put over the corners on purpose (the snip screen, the switcher) stays over them.
+pub fn stay_above(band: isize) {
+    use windows::Win32::UI::WindowsAndMessaging::{GW_HWNDPREV, GetWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos};
+    let corners: Vec<isize> = list().iter().map(|w| w.hwnd).collect();
+    for corner in corners {
+        if !super::island::is_above(band, corner) {
+            continue;
+        }
+        // SAFETY: plain window calls on live handles (`is_above` checked both); a window that went meanwhile makes them fail harmlessly
+        unsafe {
+            // the window right above the bar: the corner goes in after it, which is right above the bar
+            let after = GetWindow(hwnd_of(band), GW_HWNDPREV).ok().filter(|h| !h.0.is_null()).unwrap_or(HWND_TOPMOST);
+            let _ = SetWindowPos(hwnd_of(corner), Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+    }
+}
+
 /// All corner windows go.
 pub fn clear() {
     sync(&[]);

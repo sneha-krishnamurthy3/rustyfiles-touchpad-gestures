@@ -237,6 +237,13 @@ extension AppSettings {
         set { store(newValue, "archivesOpenIn") }
     }
 
+    /// Disk images (.dmg) are handed to macOS, which mounts them and has Finder show them as it
+    /// does on a double-click there; off, they are mounted here and open like a folder.
+    static var diskImagesLikeFinder: Bool {
+        get { flag("diskImagesLikeFinder", false) }
+        set { store(newValue, "diskImagesLikeFinder") }
+    }
+
     static var openAfterExtract: Bool {
         get { flag("openAfterExtract", false) }
         set { store(newValue, "openAfterExtract") }

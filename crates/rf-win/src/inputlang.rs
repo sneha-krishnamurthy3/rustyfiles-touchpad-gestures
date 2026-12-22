@@ -22,7 +22,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SISO639LANGNAME2, LOCALE_SLOCALIZEDDISPLAYNAME};
 use windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_INPUTLANGCHANGEREQUEST};
 
 /// `WM_IME_CONTROL` and its requests (imm.h).
 const WM_IME_CONTROL: u32 = 0x0283;
@@ -221,19 +221,23 @@ pub fn language_name(lang: u16) -> String {
     shown.unwrap_or_else(|| code(lang as isize))
 }
 
+/// The keyboard layout key (`"00000409"`) in `HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layouts` for a layout handle.
+fn layout_klid(layout: isize) -> Option<String> {
+    let hi = ((layout as usize >> 16) & 0xFFFF) as u16;
+    if hi & 0xF000 == 0xF000 {
+        let base = windows_registry::LOCAL_MACHINE.open(r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts").ok()?;
+        let id = format!("{:04x}", hi & 0x0FFF);
+        base.keys().ok()?.find(|k| base.open(k).ok().and_then(|x| x.get_string("Layout Id").ok()).is_some_and(|v| v.eq_ignore_ascii_case(&id)))
+    } else {
+        Some(format!("0000{hi:04x}"))
+    }
+}
+
 /// A keyboard layout by the name Windows' own list of input methods writes under its language ("US", "Turkish Q"): the layout's
 /// display name in the registry; its language's name ([`language_name`]) when there is none.
 pub fn layout_name(layout: isize) -> String {
-    let hi = ((layout as usize >> 16) & 0xFFFF) as u16;
     let base = windows_registry::LOCAL_MACHINE.open(r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts").ok();
-    // (the layout's key: "0000" and the handle's high word; a high word "Fxxx" names the layout by its "Layout Id")
-    let klid = if hi & 0xF000 == 0xF000 {
-        let id = format!("{:04x}", hi & 0x0FFF);
-        base.as_ref().and_then(|b| b.keys().ok()?.find(|k| b.open(k).ok().and_then(|x| x.get_string("Layout Id").ok()).is_some_and(|v| v.eq_ignore_ascii_case(&id))))
-    } else {
-        Some(format!("0000{hi:04x}"))
-    };
-    let key = klid.and_then(|k| base.as_ref()?.open(&k).ok());
+    let key = layout_klid(layout).and_then(|k| base.as_ref()?.open(&k).ok());
     key.as_ref()
         .and_then(|k| k.get_string("Layout Display Name").ok())
         .and_then(|r| indirect_string(&r))
@@ -448,9 +452,18 @@ fn show_ime_settings(clsid: &windows::core::GUID, lang: u16, profile: &windows::
 /// for each app window" off): the window typed with the one chosen. With that setting on, a window may keep its own.
 /// On a thread of its own: it starts COM in a single-threaded apartment, which a worker of the dock's pool may not be.
 pub fn activate_tool(tool: &ImeTool) -> bool {
+    // Keyboard layouts need WM_INPUTLANGCHANGEREQUEST posted to the foreground focus window because
+    // ITfInputProcessorProfileMgr::ActivateProfile from another thread does not switch it (#3481).
+    let posted = if tool.layout != 0
+        && let Some((hwnd, _)) = of_foreground()
+    {
+        unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), WM_INPUTLANGCHANGEREQUEST, WPARAM(0), LPARAM(tool.layout)) }.is_ok()
+    } else {
+        false
+    };
     // (a keyboard layout of the input methods' list: the layout's profile, by its handle, as Windows' own list switches to it)
     let ids = if tool.layout != 0 { Some((windows::core::GUID::zeroed(), windows::core::GUID::zeroed())) } else { parse_guid(&tool.clsid).zip(parse_guid(&tool.profile)) };
-    let (Some((clsid, profile)), lang, layout) = (ids, tool.lang, tool.layout) else { return false };
+    let (Some((clsid, profile)), lang, layout) = (ids, tool.lang, tool.layout) else { return posted };
     let run = move || -> windows::core::Result<()> {
         use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
         use windows::Win32::UI::TextServices::{CLSID_TF_InputProcessorProfiles, ITfInputProcessorProfileMgr, TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE, TF_IPPMF_FORSESSION, TF_PROFILETYPE_INPUTPROCESSOR, TF_PROFILETYPE_KEYBOARDLAYOUT};
@@ -468,10 +481,12 @@ pub fn activate_tool(tool: &ImeTool) -> bool {
     match std::thread::spawn(run).join() {
         Ok(Ok(())) => true,
         Ok(Err(e)) => {
-            log::info!("inputlang: {} was not made the IME in use: {e}", tool.name);
-            false
+            if !posted {
+                log::info!("inputlang: {} was not made the IME in use: {e}", tool.name);
+            }
+            posted
         }
-        Err(_) => false,
+        Err(_) => posted,
     }
 }
 
@@ -554,9 +569,53 @@ pub fn lang_id(layout: isize) -> u16 {
     (layout as usize & 0xFFFF) as u16
 }
 
+/// "0409:00000409" → the language and the 8-hex keyboard layout id; `None` for IMEs or metadata values. Pure.
+fn parse_keyboard_entry(entry: &str) -> Option<(u16, String)> {
+    let (lang, klid) = entry.split_once(':')?;
+    let lang = u16::from_str_radix(lang, 16).ok()?;
+    (klid.len() == 8 && klid.bytes().all(|b| b.is_ascii_hexdigit())).then(|| (lang, klid.to_ascii_lowercase()))
+}
+
+/// The keyboard `(lang, klid)` pairs and IME languages registered in `User Profile`.
+fn installed_profile_entries() -> (Vec<(u16, String)>, Vec<u16>) {
+    let Ok(profiles) = windows_registry::CURRENT_USER.open(r"Control Panel\International\User Profile") else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut klids = Vec::new();
+    let mut ime_langs = Vec::new();
+    for lang in profiles.keys().into_iter().flatten() {
+        let Ok(key) = profiles.open(&lang) else { continue };
+        for (name, _) in key.values().into_iter().flatten() {
+            if let Some(pair) = parse_keyboard_entry(&name) {
+                klids.push(pair);
+            } else if let Some((l, _, _)) = parse_profile_entry(&name)
+                && !ime_langs.contains(&l)
+            {
+                ime_langs.push(l);
+            }
+        }
+    }
+    (klids, ime_langs)
+}
+
+/// Drops transient/mixed HKLs returned by `GetKeyboardLayoutList` (e.g. EN language + PT layout) that are
+/// not actually installed in the user's language profile (#3481). Pure.
+fn filter_installed_layouts(list: Vec<isize>, installed_klids: &[(u16, String)], ime_langs: &[u16], klid_of: impl Fn(isize) -> Option<String>) -> Vec<isize> {
+    if installed_klids.is_empty() && ime_langs.is_empty() {
+        return list;
+    }
+    list.into_iter()
+        .filter(|&layout| {
+            let lang = lang_id(layout);
+            (is_ime_language(layout) && ime_langs.contains(&lang))
+                || klid_of(layout).is_some_and(|klid| installed_klids.iter().any(|(l, k)| *l == lang && k.eq_ignore_ascii_case(&klid)))
+        })
+        .collect()
+}
+
 /// The layouts the user has installed, in the system's order.
 pub fn layouts() -> Vec<isize> {
-    unsafe {
+    let raw = unsafe {
         let n = GetKeyboardLayoutList(None);
         if n <= 0 {
             return Vec::new();
@@ -565,7 +624,9 @@ pub fn layouts() -> Vec<isize> {
         let got = GetKeyboardLayoutList(Some(&mut list));
         list.truncate(got.max(0) as usize);
         list.into_iter().map(|h| h.0 as isize).collect()
-    }
+    };
+    let (klids, ime_langs) = installed_profile_entries();
+    filter_installed_layouts(raw, &klids, &ime_langs, layout_klid)
 }
 
 /// The window that has the keyboard in the window in front, and the layout ITS thread types in. `None` when no window is in front for
@@ -827,6 +888,17 @@ mod tests {
         assert!(ja.shown() && !ja.languages());
         assert!(Current { methods: 2, ..ja.clone() }.languages(), "two IMEs of one layout: something to switch to");
         assert!(!Current { layouts: 1, methods: 1, ..Default::default() }.shown());
+    }
+
+    #[test]
+    fn transient_mixed_layouts_not_in_user_profile_are_filtered() {
+        assert_eq!(parse_keyboard_entry("0409:00000409"), Some((0x0409, "00000409".into())));
+        assert_eq!(parse_keyboard_entry("0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}"), None);
+        // System has EN+EN (0x04090409), PT+PT (0x08160816), and a ghost mixed EN+PT (0x08160409)
+        let raw = vec![0x0409_0409, 0x0816_0816, 0x0816_0409];
+        let installed = vec![(0x0409, "00000409".into()), (0x0816, "00000816".into())];
+        let klid_of = |l: isize| Some(format!("0000{:04x}", ((l as usize >> 16) & 0xFFFF) as u16));
+        assert_eq!(filter_installed_layouts(raw, &installed, &[], klid_of), vec![0x0409_0409, 0x0816_0816]);
     }
 }
 

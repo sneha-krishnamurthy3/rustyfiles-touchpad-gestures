@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Что открывается при запуске, запуск при входе, работа в фоне",
 "Which app opens which file": "Какое приложение открывает какой файл",
 "git could not be started": "Не удалось запустить git",
-"macOS integration": "Интеграция с macOS"
+"macOS integration": "Интеграция с macOS",
+"Open disk images as Finder does": "Открывать образы дисков, как Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Файл .dmg открывается в собственном окне Finder с его фоном и раскладкой (например, установщик приложения). Выключено: диск открывается здесь как папка.",
+"Searching…": "Поиск…",
+"Nothing found": "Ничего не найдено",
+"Services": "Службы",
+"No files or folders found": "Файлы или папки не найдены",
+"Search files and folders": "Искать файлы и папки",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Поле поиска поверх любого приложения на переднем плане: находит файлы и папки по имени. Return открывает объект, ⌘Return показывает его в папке.",
+"Shortcut that opens HyperSearch": "Сочетание клавиш для HyperSearch",
+"It works from any app while rustyfiles is running.": "Работает из любого приложения, пока запущен rustyfiles.",
+"git config failed": "git config завершился с ошибкой",
+"git config gave an incomplete answer": "git config дал неполный ответ",
+"A filter in the repository's settings cannot be switched off safely: %@": "Фильтр в настройках репозитория нельзя безопасно отключить: %@"
 }

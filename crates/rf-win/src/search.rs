@@ -54,6 +54,12 @@ pub struct SearchStats {
 // the matching itself is shared with the Linux build, which has no FindFirstFileExW to walk with
 mod matcher;
 pub(crate) use matcher::Matcher;
+
+/// Match recent paths by the same filename rules as indexed results.
+pub fn name_matcher(pattern: &str) -> impl Fn(&str) -> bool + use<> {
+    let matcher = Matcher::new(pattern);
+    move |name| matcher.is_match(name)
+}
 #[cfg(test)]
 use matcher::{fold, glob_match};
 

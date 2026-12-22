@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "தொடக்கத்தில் எது திறக்கும், உள்நுழையும்போது திறத்தல், பின்னணியில் இயக்குதல்",
 "Which app opens which file": "எந்த ஆப்ஸ் எந்தக் கோப்பைத் திறக்கும்",
 "git could not be started": "git-ஐத் தொடங்க முடியவில்லை",
-"macOS integration": "macOS ஒருங்கிணைப்பு"
+"macOS integration": "macOS ஒருங்கிணைப்பு",
+"Open disk images as Finder does": "வட்டுப் படங்களை Finder போலத் திற",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "ஒரு .dmg தனது பின்னணி மற்றும் அமைப்புடன் தனது சொந்த Finder சாளரத்தில் திறக்கும் (எ.கா. ஒரு செயலியின் நிறுவி). அணைத்தால்: வட்டு இங்கே ஒரு கோப்புறை போலத் திறக்கும்.",
+"Searching…": "தேடுகிறது…",
+"Nothing found": "எதுவும் கிடைக்கவில்லை",
+"Services": "சேவைகள்",
+"No files or folders found": "கோப்புகளோ கோப்புறைகளோ கிடைக்கவில்லை",
+"Search files and folders": "கோப்புகளையும் கோப்புறைகளையும் தேடு",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "முன்னால் உள்ள எந்தச் செயலியின் மேலும் ஒரு தேடல் புலம்: பெயரால் கோப்புகளையும் கோப்புறைகளையும் கண்டறியும். Return உருப்படியைத் திறக்கும், ⌘Return அதை அதன் கோப்புறையில் காட்டும்.",
+"Shortcut that opens HyperSearch": "HyperSearch-ஐத் திறக்கும் குறுக்குவழி",
+"It works from any app while rustyfiles is running.": "rustyfiles இயங்கும் வரை எந்தச் செயலியிலிருந்தும் வேலை செய்யும்.",
+"git config failed": "git config தோல்வியடைந்தது",
+"git config gave an incomplete answer": "git config முழுமையற்ற பதிலைத் தந்தது",
+"A filter in the repository's settings cannot be switched off safely: %@": "களஞ்சிய அமைப்புகளில் உள்ள ஒரு வடிகட்டியைப் பாதுகாப்பாக அணைக்க முடியாது: %@"
 }

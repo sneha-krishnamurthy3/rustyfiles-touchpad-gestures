@@ -1110,7 +1110,9 @@ impl DesktopView {
                 .border_color(p.accent)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                .child(crate::text_menu::input(inp).appearance(false).small().px_1().text_xs().text_center())
+                // left aligned like every other rename box: centred text left the input cursor and the selection
+                // standing away from the letters they belong to, most of all on a long name (issue 4660)
+                .child(crate::text_menu::input(inp).appearance(false).small().px_1().text_xs())
                 .into_any_element(),
             (None, Some(l)) => {
                 let lh = self.map.len(tl.line_h as f32);

@@ -1102,12 +1102,14 @@ impl SidebarTree {
             // files and folders dropped here go into this folder, exactly as on any other sidebar row
             .drag_over::<ExternalPaths>({
                 let cue_dir = drop_dir.clone();
-                move |s, _, _, cx| s.bg(crate::spring_load::cue(&cue_dir, drop_bg, drop_border, cx)).border_1().border_color(drop_border)
+                let slot = crate::spring_load::Slot::Tree(cx.entity().entity_id(), id as usize);
+                move |s, _, _, cx| s.bg(crate::spring_load::cue(slot, &cue_dir, drop_bg, drop_border, cx)).border_1().border_color(drop_border)
             })
             .on_drag_move::<ExternalPaths>(crate::folder_view::drop_effect_over(drop_dir.clone()))
             // files held over a folder of the tree open it, as a click on it does
             .on_drag_move::<ExternalPaths>({
                 let (tree, dir) = (cx.entity().downgrade(), drop_dir.clone());
+                let slot = crate::spring_load::Slot::Tree(cx.entity().entity_id(), id as usize);
                 move |ev, window, cx| {
                     let open = {
                         let (tree, dir) = (tree.clone(), dir.clone());
@@ -1116,7 +1118,7 @@ impl SidebarTree {
                         }
                     };
                     let inside = ev.bounds.contains(&ev.event.position) && !is_open;
-                    crate::spring_load::hover(&dir, ev, inside, window, cx, &open);
+                    crate::spring_load::hover(slot, &dir, ev, inside, window, cx, &open);
                 }
             })
             .on_drop(move |paths: &ExternalPaths, _, cx| drop_files(paths, drop_dir.clone(), cx))

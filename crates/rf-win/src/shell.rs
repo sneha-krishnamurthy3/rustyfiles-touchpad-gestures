@@ -660,8 +660,8 @@ fn ps_single_quoted(s: &str) -> String {
     out
 }
 
-/// Opens an elevated terminal in `dir` (Windows asks for permission: UAC). Windows Terminal if
-/// present, else PowerShell. Declining the permission prompt is not an error.
+/// Opens an elevated terminal in `dir` (Windows asks for permission: UAC): the terminal chosen in
+/// Settings, else Windows Terminal if present, else PowerShell. Declining the permission prompt is not an error.
 pub fn open_terminal_admin(dir: &Path) -> anyhow::Result<()> {
     off_ui(|| open_terminal_admin_here(dir))
 }
@@ -691,6 +691,26 @@ pub fn run_elevated(program: &Path, args: &[String], dir: &Path) -> anyhow::Resu
     })
 }
 
+/// The terminal chosen in Settings for the administrator row: its program and its arguments as one line. Nothing when no
+/// terminal was chosen or Windows Terminal was chosen: the row then opens Windows Terminal as before. A chosen terminal
+/// that is told its folder by an argument gets that argument (issue 4635: inalterm set by hand opened Windows Terminal
+/// as administrator). The shells that only take the folder they start in are told to go to `dir` themselves, since an
+/// elevated process starts in System32 whatever directory is asked for.
+fn chosen_admin_terminal(chosen: &str, dir: &Path) -> Option<(String, String)> {
+    if chosen.is_empty() || is_windows_terminal(chosen) {
+        return None;
+    }
+    let name = Path::new(chosen).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let name = if name.ends_with(".exe") || name.contains('.') { name } else { format!("{name}.exe") };
+    let d = dir.to_string_lossy();
+    let args = match name.as_str() {
+        "powershell.exe" | "pwsh.exe" => vec!["-NoExit".into(), "-Command".into(), ps_go_to(&d)],
+        "cmd.exe" => vec!["/K".into(), "cd".into(), "/d".into(), d.into_owned()],
+        _ => terminal_dir_args(&name, &d, false),
+    };
+    Some((chosen.to_string(), command_line(&args)))
+}
+
 fn open_terminal_admin_here(dir: &Path) -> anyhow::Result<()> {
     let run = |file: &str, args: &str| -> windows::core::Result<()> {
         ensure_com();
@@ -713,6 +733,15 @@ fn open_terminal_admin_here(dir: &Path) -> anyhow::Result<()> {
     let (chosen, profile, custom) = TERMINAL.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let profile = if is_windows_terminal(&chosen) { profile } else { String::new() };
     let custom = (is_windows_terminal(&chosen) && !custom.is_empty()).then(|| command_line(&wt_custom_args(&custom, &dir.to_string_lossy(), &wt_default_is_windows_powershell)));
+    // a terminal chosen in Settings that is not Windows Terminal starts as administrator itself (issue 4635); one that
+    // is gone falls through to Windows Terminal rather than nothing, as the plain row does
+    if let Some((file, args)) = chosen_admin_terminal(&chosen, dir) {
+        match run(&file, &args) {
+            Ok(()) => return Ok(()),
+            Err(e) if declined(&e) => return Ok(()),
+            Err(e) => log::warn!("terminal (admin) {file}: {e}"),
+        }
+    }
     // (both by their full paths: see `windows_terminal`)
     let first = match windows_terminal() {
         Some(wt) => {
@@ -1309,6 +1338,19 @@ mod terminal_tests {
         assert_eq!(terminal_dir_args("wt.exe", r"C:\work", false), ["-d", r"C:\work"]);
         assert_eq!(terminal_dir_args("rexapp.exe", r"C:\work", false), [r"C:\work"]);
         assert!(terminal_dir_args("cmd.exe", r"C:\work", false).is_empty());
+    }
+
+    /// Issue 4635: inalterm set by hand as the terminal opened Windows Terminal as administrator.
+    #[test]
+    fn the_administrator_row_starts_the_terminal_chosen_in_settings() {
+        let dir = std::path::Path::new(r"C:\work dir");
+        assert_eq!(
+            super::chosen_admin_terminal(r"C:\Tools\inalterm.exe", dir),
+            Some((r"C:\Tools\inalterm.exe".into(), r#"--cwd "C:\work dir""#.into()))
+        );
+        assert_eq!(super::chosen_admin_terminal("cmd.exe", dir).map(|(_, a)| a), Some(r#"/K cd /d "C:\work dir""#.into()));
+        assert!(super::chosen_admin_terminal("", dir).is_none());
+        assert!(super::chosen_admin_terminal("wt.exe", dir).is_none());
     }
 
     /// Issue 1091: Windows PowerShell 5.1 comes up in its own folder when it is only started in `C:\dl\[TEST]`.

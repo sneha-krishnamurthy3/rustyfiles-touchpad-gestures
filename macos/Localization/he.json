@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "מה נפתח בהפעלה, פתיחה בכניסה, הרצה ברקע",
 "Which app opens which file": "איזו אפליקציה פותחת איזה קובץ",
 "git could not be started": "לא ניתן היה להפעיל את git",
-"macOS integration": "שילוב עם macOS"
+"macOS integration": "שילוב עם macOS",
+"Open disk images as Finder does": "פתיחת תמונות דיסק כמו ב-Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "קובץ ‎.dmg נפתח בחלון Finder משלו, עם הרקע והפריסה שלו (למשל מתקין של יישום). כבוי: הדיסק נפתח כאן כמו תיקייה.",
+"Searching…": "מחפש…",
+"Nothing found": "לא נמצא דבר",
+"Services": "שירותים",
+"No files or folders found": "לא נמצאו קבצים או תיקיות",
+"Search files and folders": "חיפוש קבצים ותיקיות",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "שדה חיפוש מעל כל יישום שנמצא בחזית: מוצא קבצים ותיקיות לפי שם. Return פותח את הפריט, ‏⌘Return מציג אותו בתיקייה שלו.",
+"Shortcut that opens HyperSearch": "קיצור שפותח את HyperSearch",
+"It works from any app while rustyfiles is running.": "פועל מכל יישום כל עוד rustyfiles פועל.",
+"git config failed": "git config נכשל",
+"git config gave an incomplete answer": "git config נתן תשובה חלקית",
+"A filter in the repository's settings cannot be switched off safely: %@": "אי אפשר לכבות בבטחה מסנן בהגדרות המאגר: %@"
 }

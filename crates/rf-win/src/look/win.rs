@@ -4,8 +4,9 @@ use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromWindow};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, GWL_EXSTYLE, GWLP_HWNDPARENT, GetCursorPos, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOPMOST, IsZoomed, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WINDOW_STYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    CreateWindowExW, GWL_EXSTYLE, GWLP_HWNDPARENT, GetCursorPos, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOPMOST,
+    IsIconic, IsZoomed, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, WINDOW_STYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 use windows::core::PCWSTR;
 
@@ -57,10 +58,13 @@ pub fn set_topmost(hwnd: isize, on: bool) {
 /// Brings the window to the top of the ordinary (not topmost) windows without activating it: in and straight out of the topmost
 /// band, which Windows allows a process that does not have the foreground (a plain `HWND_TOP` from such a process leaves it where
 /// it was). Issue 1197: a preview opened without focus (the default since 1.0.8) stayed under the rustyfiles window that opened it,
-/// and a small one could not be seen at all.
+/// and a small one could not be seen at all. Also restores it without stealing focus if it was minimized (issue 4764).
 pub fn raise_without_focus(hwnd: isize) {
     let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     unsafe {
+        if IsIconic(h(hwnd)).as_bool() {
+            let _ = ShowWindow(h(hwnd), SW_SHOWNOACTIVATE);
+        }
         let _ = SetWindowPos(h(hwnd), Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
         let _ = SetWindowPos(h(hwnd), Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
     }
@@ -224,5 +228,38 @@ mod tests {
         let name = me.file_name().unwrap().to_string_lossy().into_owned();
         assert!(super::process_running(&name));
         assert!(!super::process_running("bu-surec-yok-123.exe"));
+    }
+
+    #[test]
+    fn raise_without_focus_restores_a_minimized_window() {
+        use super::{CreateWindowExW, IsIconic, PCWSTR, SW_SHOWNOACTIVATE, ShowWindow, raise_without_focus};
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, SW_MINIMIZE, WS_OVERLAPPEDWINDOW};
+
+        let hwnd = unsafe {
+            CreateWindowExW(
+                Default::default(),
+                windows::core::w!("STATIC"),
+                PCWSTR::null(),
+                WS_OVERLAPPEDWINDOW,
+                40,
+                40,
+                240,
+                160,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("create preview test window");
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            assert!(IsIconic(hwnd).as_bool(), "window must start minimized");
+            raise_without_focus(hwnd.0 as isize);
+            let iconic_after = IsIconic(hwnd).as_bool();
+            let _ = DestroyWindow(hwnd);
+            assert!(!iconic_after, "raise_without_focus must restore a minimized preview");
+        }
     }
 }

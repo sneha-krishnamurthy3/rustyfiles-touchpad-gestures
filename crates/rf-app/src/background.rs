@@ -199,6 +199,9 @@ pub fn quit_all(cx: &mut App) {
     if !crate::look::config::LookSettings::load().stays_alone() {
         rf_win::single_instance::send_to(&crate::look::ipc::app_name(), &crate::look::ipc::Msg::Quit.encode());
     }
+    // Hide first: `remove_window` below bypasses `on_window_should_close`, and the loop's last
+    // `on_window_closed` runs `save_and_quit`'s indexer wait with the windows still up (issue 3699).
+    crate::workspace::hide_all_windows(cx);
     crate::workspace::save_all_sessions(cx);
     let windows = cx.windows();
     if !crate::workspace::any_main_window(cx) {

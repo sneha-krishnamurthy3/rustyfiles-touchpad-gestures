@@ -400,6 +400,26 @@ impl Cmd {
 
 /// What the callers see. The engine thread updates it through `set_state`, `fail` and `forget`.
 static STATES: LazyLock<Mutex<HashMap<isize, GlassState>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Windows that are opening cloaked by their own app until their glass has drawn ([`set_opening`]).
+static OPENING: Mutex<BTreeSet<isize>> = Mutex::new(BTreeSet::new());
+
+/// Marks a window that its app keeps cloaked (`DWMWA_CLOAK`) while it opens, until its glass has drawn, or takes the mark off. The
+/// engine draws for no cloaked window, so such a window would never get its glass; with the mark its own cloak (and only that one:
+/// not another virtual desktop's or the shell's) counts as shown. WHY: a window that opened with the glass came up with its solid
+/// fill first and turned to glass about 50-70 ms later, which was seen as a black flash; cloaked meanwhile, it appears with the
+/// glass at once.
+pub fn set_opening(hwnd: isize, on: bool) {
+    let mut s = OPENING.lock().unwrap_or_else(|e| e.into_inner());
+    if on {
+        s.insert(hwnd);
+    } else {
+        s.remove(&hwnd);
+    }
+}
+
+pub(crate) fn is_opening(hwnd: isize) -> bool {
+    OPENING.lock().unwrap_or_else(|e| e.into_inner()).contains(&hwnd)
+}
 /// The mean brightness (0 to 1) of the backdrop under each window's glass, as of its last draw that looked at the backdrop. Written by
 /// the engine thread from the bytes the loop guard reads back anyway; read by the app through [`backdrop_luma`].
 static LUMAS: LazyLock<Mutex<HashMap<isize, f32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));

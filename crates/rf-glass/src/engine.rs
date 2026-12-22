@@ -388,9 +388,19 @@ struct DwmFacts {
 /// is made or its glass changes shape), and a command for the window asks again at once (`Engine::command`).
 const DWM_ASK_EVERY: Duration = Duration::from_millis(250);
 
+/// `DWM_CLOAKED_APP`: the window's own app cloaked it.
+const CLOAKED_BY_APP: u32 = 1;
+
+/// Whether a window whose `DWMWA_CLOAKED` is `value` is off the screen for the glass. A window opening with the glass
+/// (`set_opening`) is cloaked by its own app until the glass has drawn: that cloak alone does not count. Pure.
+fn counts_as_cloaked(value: u32, opening: bool) -> bool {
+    if opening { value & !CLOAKED_BY_APP != 0 } else { value != 0 }
+}
+
 unsafe fn ask_dwm(h: HWND, now: Instant) -> DwmFacts {
     let mut cloaked = 0u32;
-    let cloaked = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, size_of::<u32>() as u32).is_ok() && cloaked != 0;
+    let asked = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, size_of::<u32>() as u32).is_ok();
+    let cloaked = asked && counts_as_cloaked(cloaked, super::is_opening(h.0 as isize));
     // What the system does with the corners: the attribute does not exist before Windows 11 (the call fails: square corners there).
     let mut pref = DWMWCP_DEFAULT;
     let round = if DwmGetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &mut pref as *mut _ as *mut c_void, size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32).is_err() || pref == DWMWCP_DONOTROUND {
@@ -1538,9 +1548,7 @@ impl Engine {
             match unsafe { measure(k, &mut self.dwm, Instant::now()) } {
                 Seen::Gone => {
                     // The app destroyed it without a detach. Nothing to restore on the window; the state goes with it.
-                    self.wins.remove(&k);
-                    self.excl.detach(k);
-                    super::forget(k);
+                    self.drop_gone(k);
                 }
                 Seen::Hidden => {
                     self.excl.set_visible(k, false);
@@ -2015,6 +2023,12 @@ impl Engine {
         let todo: Vec<isize> =
             self.wins.values().filter(|w| w.active() && w.dirty && w.draw_due(now, gap)).map(|w| w.hwnd).collect();
         for k in todo {
+            // A short-lived popup or backdrop can be destroyed on the UI thread between `measure_all` and `draw_dirty`
+            // (e.g. while `sync_monitors` runs): drop it before allocating a swap chain and composition target for a dead handle.
+            if !unsafe { IsWindow(Some(hwnd_of(k))).as_bool() } {
+                self.drop_gone(k);
+                continue;
+            }
             let Some(gfx) = self.gfx.as_ref() else { return };
             let Some(w) = self.wins.get_mut(&k) else { continue };
             let looked = w.stale;
@@ -2047,7 +2061,10 @@ impl Engine {
                         w.last_draw = Some(Instant::now());
                     }
                 }
-                Err(Fail::Window(why)) => self.fail_window(k, &why),
+                Err(Fail::Window(why)) => {
+                    let alive = unsafe { IsWindow(Some(hwnd_of(k))).as_bool() };
+                    self.handle_window_draw_error(k, &why, alive);
+                }
                 Err(Fail::Device(why)) => {
                     self.fail_all(&why);
                     return;
@@ -2143,6 +2160,25 @@ impl Engine {
         }
     }
 
+    /// Drops a window that was destroyed on another thread: nothing left to restore on it, no fallback warning, and its state
+    /// goes with it (same path as `Seen::Gone`).
+    fn drop_gone(&mut self, hwnd: isize) {
+        self.dwm.remove(&hwnd);
+        self.wins.remove(&hwnd);
+        self.excl.detach(hwnd);
+        super::forget(hwnd);
+    }
+
+    /// Handles a per-window draw error: if the window was destroyed between `measure_all` and `draw` (for example
+    /// `CreateTargetForHwnd` failing with `E_INVALIDARG` / `0x80070057`), drop it quietly; otherwise fall back and warn.
+    fn handle_window_draw_error(&mut self, hwnd: isize, why: &str, alive: bool) {
+        if !alive {
+            self.drop_gone(hwnd);
+        } else {
+            self.fail_window(hwnd, why);
+        }
+    }
+
     /// A window falls back: its glass is taken off, the capture exclusion lifted, the state says why. The app then shows Mica.
     fn fail_window(&mut self, hwnd: isize, why: &str) {
         self.excl.detach(hwnd);
@@ -2201,6 +2237,16 @@ impl Engine {
 mod tests {
     use super::super::LookParams;
     use super::*;
+
+    /// A window opening with the glass is cloaked by its own app until the glass has drawn: only that cloak is let through.
+    #[test]
+    fn only_an_opening_windows_own_cloak_counts_as_shown() {
+        assert!(!counts_as_cloaked(0, false));
+        assert!(counts_as_cloaked(CLOAKED_BY_APP, false), "a window its app hid for another reason stays hidden");
+        assert!(!counts_as_cloaked(CLOAKED_BY_APP, true));
+        assert!(counts_as_cloaked(2, true), "the shell's cloak (another virtual desktop) still counts");
+        assert!(counts_as_cloaked(CLOAKED_BY_APP | 4, true), "cloaked through its owner too");
+    }
 
     #[test]
     fn only_the_users_ordinary_input_desktop_may_be_captured() {
@@ -3028,5 +3074,70 @@ mod tests {
         e.command(Cmd::LookChanged);
         assert_eq!(e.turns.commands.get("care"), Some(&2));
         assert_eq!(e.turns.commands.get("look"), Some(&1));
+    }
+
+    /// DirectComposition returns `E_INVALIDARG` (`0x80070057`) when `CreateTargetForHwnd` is given a window that was destroyed
+    /// on the UI thread before the engine drew its first frame.
+    #[test]
+    fn a_destroyed_window_fails_target_creation_with_e_invalidarg() {
+        use windows::Win32::Foundation::{E_INVALIDARG, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+            WS_POPUP,
+        };
+        use windows::core::w;
+
+        unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+        }
+
+        let Ok(gpu) = (unsafe { Gpu::offscreen(true) }) else { return };
+        let Ok(dxgi) = gpu.dev.cast::<IDXGIDevice>() else { return };
+        let Ok(dcomp): windows::core::Result<IDCompositionDevice> = (unsafe { DCompositionCreateDevice(&dxgi) }) else { return };
+        let inst = unsafe { GetModuleHandleW(None) }.unwrap();
+        let class = w!("rf-glass-destroyed-target-test");
+        let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
+        unsafe { RegisterClassW(&wc) };
+
+        let h = unsafe {
+            CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, class, w!(""), WS_POPUP, 0, 0, 100, 100, None, None, Some(inst.into()), None)
+        }
+        .unwrap();
+        unsafe {
+            let _ = DestroyWindow(h);
+        }
+        assert!(!unsafe { IsWindow(Some(h)) }.as_bool());
+        let err = unsafe { dcomp.CreateTargetForHwnd(h, false) }.expect_err("destroyed HWND must not accept a composition target");
+        assert_eq!(err.code(), E_INVALIDARG);
+    }
+
+    /// A draw error on a window that is already gone drops it cleanly without marking `GlassState::Failed`; a real error on a
+    /// live window still falls back and reports `GlassState::Failed`.
+    #[test]
+    fn a_draw_error_on_a_destroyed_window_drops_it_quietly_without_marking_failed() {
+        let (gone, live) = (0x7e57_0011isize, 0x7e57_0012isize);
+        {
+            let mut st = super::super::states();
+            st.insert(gone, GlassState::Starting);
+            st.insert(live, GlassState::Starting);
+        }
+        let mut e = idle_engine(CaptureMode::Session);
+        let facts = DwmFacts { at: Instant::now(), cloaked: false, round: 8.0 };
+        for hwnd in [gone, live] {
+            e.wins.insert(hwnd, settled_window(hwnd, geo_at(0, 0, 200, 100, 1)));
+            e.excl.attach(hwnd);
+            e.dwm.insert(hwnd, facts);
+        }
+
+        e.handle_window_draw_error(gone, "creating the composition target: The parameter is incorrect. (0x80070057)", false);
+        assert!(!e.wins.contains_key(&gone));
+        assert!(!e.dwm.contains_key(&gone));
+        assert_eq!(super::super::state(gone), GlassState::Off, "a gone window is forgotten, not marked failed");
+
+        e.handle_window_draw_error(live, "creating the composition target: real error", true);
+        assert!(!e.wins.contains_key(&live));
+        assert_eq!(super::super::state(live), GlassState::Failed("creating the composition target: real error".into()));
+        super::super::forget(live);
     }
 }

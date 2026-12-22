@@ -928,6 +928,11 @@ const LOOK_FOLLOW_MAX: u64 = 64 << 20;
 /// background) and DirectLook gets the real file; `follow` (selection moved) skips big members.
 pub fn look_send(path: PathBuf, size: u64, follow: bool) {
     use crate::look::ipc::{Msg, send};
+    if !follow {
+        // Grant foreground permission synchronously before spawning archive extraction so DirectLook
+        // can still take focus once the preview opens (issue 4445).
+        rf_win::look::win::allow_any_foreground();
+    }
     let msg = move |p: PathBuf| if follow { Msg::Follow(p) } else { Msg::Toggle(p) };
     if path.exists() || split(&path).is_none() {
         send(msg(path), !follow);

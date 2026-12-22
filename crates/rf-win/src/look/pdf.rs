@@ -55,8 +55,10 @@ fn ensure_apartment() {
 impl Pdf {
     pub fn open(path: &Path, password: Option<&str>) -> anyhow::Result<Pdf> {
         ensure_apartment();
+        // (every failure is logged with its code: "can't be read as a PDF" was all a reporter saw for every PDF, issue 4565)
         let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))
             .and_then(|op| op.join())
+            .inspect_err(|e| log::warn!("pdf: Windows did not give the file {}: {e:?}", path.display()))
             .with_context(|| path.display().to_string())?;
         let opened = match password {
             Some(p) => PdfDocument::LoadFromFileWithPasswordAsync(&file, &HSTRING::from(p)).and_then(|op| op.join()),
@@ -66,7 +68,10 @@ impl Pdf {
             Ok(doc) => Ok(Pdf { doc }),
             // 0x8007052B ERROR_WRONG_PASSWORD
             Err(e) if e.code().0 as u32 == 0x8007_052B => Err(PdfError::Password.into()),
-            Err(_) => Err(PdfError::Unreadable.into()),
+            Err(e) => {
+                log::warn!("pdf: Windows' PDF engine did not open {}: {e:?}", path.display());
+                Err(PdfError::Unreadable.into())
+            }
         }
     }
 

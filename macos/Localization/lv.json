@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Kas atveras startējot, atvēršana pieteikšanās brīdī, darbība fonā",
 "Which app opens which file": "Kura lietotne atver kuru failu",
 "git could not be started": "Neizdevās palaist git",
-"macOS integration": "macOS integrācija"
+"macOS integration": "macOS integrācija",
+"Open disk images as Finder does": "Atvērt diska attēlus kā Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg atveras savā Finder logā ar savu fonu un izkārtojumu (piemēram, lietotnes instalētājs). Izslēgts: disks atveras šeit kā mape.",
+"Searching…": "Meklē…",
+"Nothing found": "Nekas nav atrasts",
+"Services": "Pakalpojumi",
+"No files or folders found": "Netika atrasti faili vai mapes",
+"Search files and folders": "Meklēt failus un mapes",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Meklēšanas lauks virs jebkuras priekšplānā esošās lietotnes: atrod failus un mapes pēc nosaukuma. Return atver vienumu, ⌘Return parāda to tā mapē.",
+"Shortcut that opens HyperSearch": "Īsinājumtaustiņš, kas atver HyperSearch",
+"It works from any app while rustyfiles is running.": "Darbojas no jebkuras lietotnes, kamēr darbojas rustyfiles.",
+"git config failed": "git config neizdevās",
+"git config gave an incomplete answer": "git config sniedza nepilnīgu atbildi",
+"A filter in the repository's settings cannot be switched off safely: %@": "Krātuves iestatījumos esošu filtru nevar droši izslēgt: %@"
 }

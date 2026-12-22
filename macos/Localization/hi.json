@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "शुरू होने पर क्या खुले, लॉगिन पर खुलना, पृष्ठभूमि में चलना",
 "Which app opens which file": "कौन-सा ऐप कौन-सी फ़ाइल खोले",
 "git could not be started": "git शुरू नहीं हो सका",
-"macOS integration": "macOS एकीकरण"
+"macOS integration": "macOS एकीकरण",
+"Open disk images as Finder does": "डिस्क इमेज को Finder की तरह खोलें",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "एक .dmg अपनी Finder विंडो में अपनी पृष्ठभूमि और लेआउट के साथ खुलती है (जैसे किसी ऐप का इंस्टॉलर)। बंद: डिस्क यहीं एक फ़ोल्डर की तरह खुलती है।",
+"Searching…": "खोज रहे हैं…",
+"Nothing found": "कुछ नहीं मिला",
+"Services": "सेवाएँ",
+"No files or folders found": "कोई फ़ाइल या फ़ोल्डर नहीं मिला",
+"Search files and folders": "फ़ाइलें और फ़ोल्डर खोजें",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "सामने जो भी ऐप हो, उसके ऊपर एक खोज फ़ील्ड: यह फ़ाइलों और फ़ोल्डरों को नाम से ढूँढता है। Return आइटम खोलता है, ⌘Return उसे उसके फ़ोल्डर में दिखाता है।",
+"Shortcut that opens HyperSearch": "HyperSearch खोलने वाला शॉर्टकट",
+"It works from any app while rustyfiles is running.": "जब तक rustyfiles चल रहा है, यह किसी भी ऐप से काम करता है।",
+"git config failed": "git config विफल रहा",
+"git config gave an incomplete answer": "git config ने अधूरा उत्तर दिया",
+"A filter in the repository's settings cannot be switched off safely: %@": "रिपॉज़िटरी की सेटिंग्स में एक फ़िल्टर सुरक्षित रूप से बंद नहीं किया जा सकता: %@"
 }

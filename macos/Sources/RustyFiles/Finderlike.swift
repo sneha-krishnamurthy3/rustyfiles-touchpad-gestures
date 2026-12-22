@@ -91,6 +91,7 @@ enum SmartFolder {
 
 /// A shortcut that opens a rustyfiles window from any app (Windows' Win+E), registered with the
 /// system (no Accessibility permission needed). Settings › General chooses it, or none.
+/// HyperSearch has a second one of its own, registered the same way.
 @MainActor
 enum GlobalHotKey {
     struct Choice {
@@ -107,27 +108,52 @@ enum GlobalHotKey {
         Choice(id: "ctrl-opt-space", title: "⌃⌥Space", key: kVK_Space, mods: controlKey | optionKey),
     ]
 
-    private static var ref: EventHotKeyRef?
+    /// HyperSearch's choices: ⌥Space (Alt+Space on Windows) and the same keys.
+    static let searchChoices: [Choice] = [Choice(id: "opt-space", title: "⌥Space", key: kVK_Space, mods: optionKey)] + choices
+
+    /// What a shortcut opens; the number is its id with the system.
+    enum Role: UInt32 {
+        case window = 1
+        case search = 2
+    }
+
+    private static var refs: [Role: EventHotKeyRef] = [:]
     private static var handler: EventHandlerRef?
 
-    /// Registers the chosen shortcut (again, after a change).
+    /// Whether the system holds that shortcut for rustyfiles now.
+    static func holds(_ role: Role) -> Bool { refs[role] != nil }
+
+    /// Registers the chosen shortcuts (again, after a change).
     static func apply() {
-        if let ref { UnregisterEventHotKey(ref); self.ref = nil }
-        guard let c = choices.first(where: { $0.id == AppSettings.globalHotKey }) else { return }
+        for ref in refs.values { UnregisterEventHotKey(ref) }
+        refs = [:]
+        var wanted: [(Role, Choice)] = []
+        if let c = choices.first(where: { $0.id == AppSettings.globalHotKey }) { wanted.append((.window, c)) }
+        if AppSettings.hyperSearch, let c = searchChoices.first(where: { $0.id == AppSettings.hyperSearchHotKey }) { wanted.append((.search, c)) }
+        guard !wanted.isEmpty else { return }
         if handler == nil {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { GlobalHotKey.pressed() } }
+            InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+                // which of the shortcuts it was
+                var key = EventHotKeyID()
+                GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
+                let id = key.id
+                DispatchQueue.main.async { MainActor.assumeIsolated { GlobalHotKey.pressed(id) } }
                 return noErr
             }, 1, &spec, nil, &handler)
         }
-        let id = EventHotKeyID(signature: OSType(0x5246_484B), id: 1)  // "RFHK"
-        let status = RegisterEventHotKey(UInt32(c.key), UInt32(c.mods), id, GetApplicationEventTarget(), 0, &ref)
-        if status != noErr { Log.write("global shortcut \(c.title) not registered (\(status)): another app may have it") }
+        for (role, c) in wanted {
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: OSType(0x5246_484B), id: role.rawValue)  // "RFHK"
+            let status = RegisterEventHotKey(UInt32(c.key), UInt32(c.mods), id, GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref { refs[role] = ref } else { Log.write("global shortcut \(c.title) not registered (\(status)): another app may have it") }
+        }
     }
 
-    /// Like Win+E: a new window at Home, in front.
-    private static func pressed() {
+    private static func pressed(_ id: UInt32) {
+        // HyperSearch's key: its panel over the app in front, which stays in front
+        if id == Role.search.rawValue { return HyperSearch.toggle() }
+        // like Win+E: a new window at Home, in front
         NSApp.activate()
         AppDelegate.shared.openWindow(at: BrowserTab.homeURL)
     }

@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "ما يُفتح عند البدء، والفتح عند تسجيل الدخول، والتشغيل في الخلفية",
 "Which app opens which file": "أي تطبيق يفتح أي ملف",
 "git could not be started": "تعذّر بدء git",
-"macOS integration": "التكامل مع macOS"
+"macOS integration": "التكامل مع macOS",
+"Open disk images as Finder does": "فتح صور الأقراص كما يفعل Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "يُفتح ملف ‎.dmg في نافذة Finder خاصة به، بخلفيته وتخطيطه (مثل برنامج تثبيت تطبيق). عند الإيقاف: يُفتح القرص هنا كمجلد.",
+"Searching…": "جارٍ البحث…",
+"Nothing found": "لم يُعثر على شيء",
+"Services": "الخدمات",
+"No files or folders found": "لم يُعثر على ملفات أو مجلدات",
+"Search files and folders": "ابحث في الملفات والمجلدات",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "حقل بحث فوق أي تطبيق في المقدمة: يجد الملفات والمجلدات بالاسم. يفتح Return العنصر، ويعرضه ⌘Return في مجلده.",
+"Shortcut that opens HyperSearch": "اختصار فتح HyperSearch",
+"It works from any app while rustyfiles is running.": "يعمل من أي تطبيق ما دام rustyfiles قيد التشغيل.",
+"git config failed": "فشل git config",
+"git config gave an incomplete answer": "أعطى git config إجابة غير كاملة",
+"A filter in the repository's settings cannot be switched off safely: %@": "لا يمكن إيقاف مرشِّح في إعدادات المستودع بأمان: %@"
 }

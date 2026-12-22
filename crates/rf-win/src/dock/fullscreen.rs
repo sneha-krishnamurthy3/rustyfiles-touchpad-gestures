@@ -274,6 +274,37 @@ pub fn same_app_fullscreen_behind(behind: &[BehindWindow]) -> bool {
     false
 }
 
+/// Whether a parent or owner of `h` is a window of the shell (the desktop's `Progman`/`WorkerW`). Desktop-icon organisers hang a
+/// transparent overlay over the whole virtual desktop on the desktop window; clicking the empty desktop makes it the foreground
+/// window, and it covers every monitor, so the dock hid as for a full-screen program (issue 4702, 360 Desktop Assistant).
+fn has_shell_ancestor(h: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GW_OWNER, GetAncestor, GetClassNameW, GetWindow};
+    let class_of = |w| {
+        let mut class = [0u16; 128];
+        let n = unsafe { GetClassNameW(w, &mut class) };
+        String::from_utf16_lossy(&class[..n.max(0) as usize])
+    };
+    let mut cur = h;
+    for _ in 0..6 {
+        let parent = unsafe { GetAncestor(cur, GA_PARENT) };
+        let owner = unsafe { GetWindow(cur, GW_OWNER) }.unwrap_or_default();
+        for up in [parent, owner] {
+            // (the desktop window itself, "#32769", is every top-level window's parent: not a sign of a shell overlay)
+            if !up.0.is_null() && up != cur {
+                let c = class_of(up);
+                if c != "#32769" && is_shell_class(&c) {
+                    return true;
+                }
+            }
+        }
+        if parent.0.is_null() || parent == cur || class_of(parent) == "#32769" {
+            return false;
+        }
+        cur = parent;
+    }
+    false
+}
+
 /// Reads window information for any given HWND. `None` when there is none or it cannot be measured.
 pub(crate) fn window_info(h: windows::Win32::Foundation::HWND) -> Option<Foreground> {
     use windows::Win32::Foundation::RECT;
@@ -298,7 +329,7 @@ pub(crate) fn window_info(h: windows::Win32::Foundation::HWND) -> Option<Foregro
             // test knows this process's covers, the second reads the mark every cover of a build with this change carries, so that the
             // cover of ANOTHER host process of such a build is not taken for a game either. A cover of an older build carries no mark
             // and is not recognised; the cover pin, not this test, is what keeps a cover from ever reaching all four edges)
-            shell: is_shell_class(&class) || crate::desktop::cover::is_cover(h.0 as isize) || crate::desktop::cover::is_marked_cover(h.0 as isize),
+            shell: is_shell_class(&class) || has_shell_ancestor(h) || crate::desktop::cover::is_cover(h.0 as isize) || crate::desktop::cover::is_marked_cover(h.0 as isize),
             own: pid == GetCurrentProcessId(),
             caption: has_caption(style),
             maximized_frame: has_maximized_frame(style),

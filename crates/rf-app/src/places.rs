@@ -764,6 +764,11 @@ impl Places {
             let mut mask = rf_win::drives::drive_mask();
             loop {
                 cx.background_executor().timer(std::time::Duration::from_secs(3)).await;
+                // (the window's sidebar is gone: stop. The loop looked only when the mask changed, so every closed window left a
+                // wake-up every 3 s behind for the rest of the run, found in Codex's audit of 2026-12-21)
+                if this.upgrade().is_none() {
+                    break;
+                }
                 let now = rf_win::drives::drive_mask();
                 if now != mask {
                     mask = now;

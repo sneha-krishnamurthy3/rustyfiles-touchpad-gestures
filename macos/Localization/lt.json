@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Kas atsidaro paleidus, atidarymas prisijungus, veikimas fone",
 "Which app opens which file": "Kuri programa kokį failą atidaro",
 "git could not be started": "Nepavyko paleisti git",
-"macOS integration": "macOS integracija"
+"macOS integration": "macOS integracija",
+"Open disk images as Finder does": "Atverti disko atvaizdus kaip Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg atsiveria savo Finder lange su savo fonu ir išdėstymu (pavyzdžiui, programos diegimo programa). Išjungta: diskas atsiveria čia kaip aplankas.",
+"Searching…": "Ieškoma…",
+"Nothing found": "Nieko nerasta",
+"Services": "Paslaugos",
+"No files or folders found": "Failų ar aplankų nerasta",
+"Search files and folders": "Ieškoti failų ir aplankų",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Paieškos laukas virš bet kurios priekyje esančios programos: randa failus ir aplankus pagal pavadinimą. Return atveria elementą, ⌘Return parodo jį jo aplanke.",
+"Shortcut that opens HyperSearch": "Spartusis klavišas, atveriantis HyperSearch",
+"It works from any app while rustyfiles is running.": "Veikia iš bet kurios programos, kol veikia rustyfiles.",
+"git config failed": "git config nepavyko",
+"git config gave an incomplete answer": "git config pateikė nepilną atsakymą",
+"A filter in the repository's settings cannot be switched off safely: %@": "Saugyklos nustatymuose esančio filtro negalima saugiai išjungti: %@"
 }

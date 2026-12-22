@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Mục mở khi khởi động, mở khi đăng nhập, chạy nền",
 "Which app opens which file": "Ứng dụng nào mở tệp nào",
 "git could not be started": "Không thể khởi động git",
-"macOS integration": "Tích hợp macOS"
+"macOS integration": "Tích hợp macOS",
+"Open disk images as Finder does": "Mở ảnh đĩa như Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Tệp .dmg mở trong cửa sổ Finder riêng, với hình nền và bố cục của nó (ví dụ trình cài đặt của một ứng dụng). Tắt: đĩa mở tại đây như một thư mục.",
+"Searching…": "Đang tìm…",
+"Nothing found": "Không tìm thấy gì",
+"Services": "Dịch vụ",
+"No files or folders found": "Không tìm thấy tệp hoặc thư mục nào",
+"Search files and folders": "Tìm tệp và thư mục",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Một ô tìm kiếm nổi trên bất kỳ ứng dụng nào đang ở phía trước: tìm tệp và thư mục theo tên. Return mở mục, ⌘Return hiển thị mục trong thư mục của nó.",
+"Shortcut that opens HyperSearch": "Phím tắt mở HyperSearch",
+"It works from any app while rustyfiles is running.": "Hoạt động từ mọi ứng dụng khi rustyfiles đang chạy.",
+"git config failed": "git config thất bại",
+"git config gave an incomplete answer": "git config trả lời không đầy đủ",
+"A filter in the repository's settings cannot be switched off safely: %@": "Không thể tắt an toàn một bộ lọc trong cài đặt của kho: %@"
 }

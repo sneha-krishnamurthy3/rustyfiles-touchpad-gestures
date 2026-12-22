@@ -97,6 +97,14 @@ pub fn brightness_changed(before: Option<u32>, now: u32) -> bool {
     before.is_some_and(|b| b != now)
 }
 
+/// Whether HyperIsland shows a change of the panel's brightness, `shell` owning the shell window now. Explorer (or another shell)
+/// shows its own brightness bar for the brightness keys, and both stood on top of each other (issue 4535), as the volume did before
+/// issue 2698. Without one nobody else shows it. A change from Windows' Settings slider shows nothing beside a shell either: the
+/// slider shows the value already. Pure.
+pub fn brightness_alert(shell: Shell) -> bool {
+    shell == Shell::Nobody
+}
+
 /// What a music session's change is news of: a new track (title or artist changed) always; pause or play only when the user pressed
 /// a media key a moment before (a program pausing by itself, a call starting, is not shown). The first reading is not news. Pure.
 pub fn music_alert(before: Option<&(String, String, bool)>, now: &MediaSession, user_key: bool) -> Option<Activity> {
@@ -239,7 +247,7 @@ pub fn start(cx: &mut App) -> Sources {
         hyperwatch::Signal::UserKey => note_key(),
         hyperwatch::Signal::PanelBrightness(v) => {
             let mut prev = last_brightness.lock().unwrap_or_else(|e| e.into_inner());
-            if brightness_changed(*prev, v) {
+            if brightness_changed(*prev, v) && brightness_alert(shell_now()) {
                 let _ = watch_tx.unbounded_send(Event::Push(Activity::Brightness { level: v as f32 / 100.0 }));
             }
             *prev = Some(v);
@@ -256,7 +264,7 @@ pub fn start(cx: &mut App) -> Sources {
 
 #[cfg(test)]
 mod tests {
-    use super::{UserChange, brightness_changed, headset_connected, music_alert, power_alert, user_caused, volume_alert};
+    use super::{UserChange, brightness_alert, brightness_changed, headset_connected, music_alert, power_alert, user_caused, volume_alert};
     use rf_win::shellhost::appcmd::Shell;
     use rf_win::sysstatus::media::MediaSession;
 
@@ -279,6 +287,10 @@ mod tests {
         assert!(!brightness_changed(None, 70), "the reading at the start");
         assert!(!brightness_changed(Some(70), 70), "the same value again");
         assert!(brightness_changed(Some(70), 60));
+        // issue 4535: beside Explorer (or another shell) its own brightness bar shows, ours would stand on it
+        assert!(brightness_alert(Shell::Nobody));
+        assert!(!brightness_alert(Shell::Explorer));
+        assert!(!brightness_alert(Shell::Foreign));
     }
     use rf_win::dock::hyperisland::Activity;
     use rf_win::sysstatus::bluetooth::Device;

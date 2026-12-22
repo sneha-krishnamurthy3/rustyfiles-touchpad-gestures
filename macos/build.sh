@@ -58,14 +58,16 @@ cp "$ICNS" "$APP/Contents/Resources/AppIcon.icns"
 
 # The Lucide icons the interface draws (the set the Windows app uses, from gpui-kit-assets).
 # That crate belongs to the Windows workspace, not rf-mac, so a Mac that never built the
-# workspace lacks it: cargo fetches it then (issue 760).
-lucide() { ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/gpui-kit-assets-0.9.0/assets/icons 2>/dev/null | head -1 || true; }
+# workspace lacks it: cargo fetches it then (issue 760). The version is read from Cargo.lock,
+# not written here, so the build keeps finding the icons when gpui-kit is updated.
+KIT_ASSETS="gpui-kit-assets-$(sed -n '/^name = "gpui-kit-assets"$/{n;s/^version = "\(.*\)"/\1/p;}' Cargo.lock)"
+lucide() { ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$KIT_ASSETS"/assets/icons 2>/dev/null | head -1 || true; }
 LUCIDE="$(lucide)"
 if [ -z "$LUCIDE" ]; then
     echo "fetching gpui-kit-assets (the icons) with cargo..."
     cargo fetch --locked --manifest-path Cargo.toml --target "$(rustc -vV | sed -n 's/^host: //p')"
     LUCIDE="$(lucide)"
-    [ -n "$LUCIDE" ] || { echo "gpui-kit-assets-0.9.0 is not in cargo's registry; run: cargo fetch" >&2; exit 1; }
+    [ -n "$LUCIDE" ] || { echo "$KIT_ASSETS is not in cargo's registry; run: cargo fetch" >&2; exit 1; }
 fi
 mkdir -p "$APP/Contents/Resources/icons"
 grep -v '^#' macos/icons.txt | while read -r name; do

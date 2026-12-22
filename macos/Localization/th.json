@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "สิ่งที่เปิดเมื่อเริ่มต้น, การเปิดเมื่อเข้าสู่ระบบ, การทำงานเบื้องหลัง",
 "Which app opens which file": "แอปใดเปิดไฟล์ใด",
 "git could not be started": "ไม่สามารถเริ่ม git ได้",
-"macOS integration": "การผสานรวมกับ macOS"
+"macOS integration": "การผสานรวมกับ macOS",
+"Open disk images as Finder does": "เปิดอิมเมจดิสก์แบบ Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "ไฟล์ .dmg จะเปิดในหน้าต่าง Finder ของตัวเอง พร้อมพื้นหลังและการจัดวาง (เช่น ตัวติดตั้งแอป) ปิด: ดิสก์จะเปิดที่นี่เหมือนโฟลเดอร์",
+"Searching…": "กำลังค้นหา…",
+"Nothing found": "ไม่พบสิ่งใด",
+"Services": "บริการ",
+"No files or folders found": "ไม่พบไฟล์หรือโฟลเดอร์",
+"Search files and folders": "ค้นหาไฟล์และโฟลเดอร์",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "ช่องค้นหาที่ลอยเหนือแอปใดก็ตามที่อยู่ด้านหน้า: ค้นหาไฟล์และโฟลเดอร์ตามชื่อ Return เปิดรายการ ⌘Return แสดงรายการในโฟลเดอร์ของมัน",
+"Shortcut that opens HyperSearch": "ทางลัดที่เปิด HyperSearch",
+"It works from any app while rustyfiles is running.": "ใช้ได้จากทุกแอปขณะที่ rustyfiles ทำงานอยู่",
+"git config failed": "git config ล้มเหลว",
+"git config gave an incomplete answer": "git config ให้คำตอบไม่ครบ",
+"A filter in the repository's settings cannot be switched off safely: %@": "ไม่สามารถปิดตัวกรองในการตั้งค่าของคลังได้อย่างปลอดภัย: %@"
 }

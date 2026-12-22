@@ -46,6 +46,12 @@ pub enum Msg {
 }
 
 impl Msg {
+    /// Messages that may open or raise a preview window in the DirectLook process and need Windows
+    /// foreground permission when "Focus the window when it opens" is on (issue 4445).
+    pub fn grants_foreground(&self) -> bool {
+        matches!(self, Msg::Show(..) | Msg::Toggle(..) | Msg::Compare(..))
+    }
+
     pub fn encode(&self) -> String {
         let opts = |o: &ShowOpts| [(o.topmost, "top"), (o.pin, "pin")].iter().filter(|(on, _)| *on).map(|(_, n)| *n).collect::<Vec<_>>().join(",");
         match self {
@@ -153,6 +159,11 @@ pub fn start_with_windows_command() -> Option<(PathBuf, Vec<&'static str>)> {
 /// İletiyi DirectLook'a gönderir; çalışmıyorsa (ve `start` ise) onu bu iletiyle başlatır.
 /// Hiç beklemez: arka planda yapılır.
 pub fn send(msg: Msg, start: bool) {
+    if msg.grants_foreground() {
+        // Grant foreground permission synchronously while rustyfiles still holds the foreground
+        // lock so DirectLook can activate its window after a previous auto-close (issue 4445).
+        rf_win::look::win::allow_any_foreground();
+    }
     std::thread::spawn(move || {
         let text = msg.encode();
         if rf_win::single_instance::send_to(&app_name(), &text) {
@@ -216,5 +227,16 @@ mod tests {
             assert_eq!(ToApp::decode(&m.encode()), Some(m));
         }
         assert_eq!(ToApp::decode(r"C:\Windows"), None);
+    }
+
+    #[test]
+    fn only_open_messages_grant_foreground() {
+        let p = PathBuf::from(r"C:\a.jpg");
+        assert!(Msg::Show(p.clone(), ShowOpts::default()).grants_foreground());
+        assert!(Msg::Toggle(p.clone()).grants_foreground());
+        assert!(Msg::Compare(p.clone(), p.clone()).grants_foreground());
+        for m in [Msg::Follow(p), Msg::Close, Msg::Reload, Msg::Quit, Msg::Wake, Msg::TrayAgain, Msg::ParentGone] {
+            assert!(!m.grants_foreground(), "{m:?} must not grant foreground");
+        }
     }
 }

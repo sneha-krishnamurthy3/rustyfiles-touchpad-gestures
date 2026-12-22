@@ -206,6 +206,16 @@ impl SortSpec {
 
     /// Sorts indices into `entries` (we sort indices, not entries, so re-sorting is cheap).
     pub fn sort_indices(&self, entries: &[Entry], idx: &mut [u32]) {
+        // Directory listings often arrive in name order. For a large listing, checking that
+        // order avoids building a key for every name when there is nothing to rearrange.
+        if self.key == SortKey::Name
+            && idx.len() >= 20_000
+            // A change at the end is common after a listing is updated.
+            && self.compare(&entries[idx[idx.len() - 2] as usize], &entries[idx[idx.len() - 1] as usize]) != Ordering::Greater
+            && idx.windows(2).all(|w| self.compare(&entries[w[0] as usize], &entries[w[1] as usize]) != Ordering::Greater)
+        {
+            return;
+        }
         if !self.names_decide() {
             idx.sort_unstable_by(|&x, &y| self.compare(&entries[x as usize], &entries[y as usize]));
             return;
@@ -980,6 +990,25 @@ mod tests {
                 let shown = |v: &[u32]| v.iter().map(|&i| entries[i as usize].shown().to_string()).collect::<Vec<_>>();
                 assert_eq!(shown(&fast), shown(&plain), "{key:?} {dir:?}");
             }
+        }
+    }
+
+    #[test]
+    fn large_name_sorts_keep_the_requested_order() {
+        let entries: Vec<Entry> = (0..25_000)
+            .map(|i| e(&format!("item {i}"), if i < 100 { EntryKind::Dir } else { EntryKind::File }, 0, 0))
+            .collect();
+        for dir in [SortDir::Asc, SortDir::Desc] {
+            let spec = SortSpec { dir, ..SortSpec::default() };
+            let mut indices: Vec<u32> = (0..entries.len() as u32).collect();
+            spec.sort_indices(&entries, &mut indices);
+            let sorted = indices.clone();
+            spec.sort_indices(&entries, &mut indices);
+            assert_eq!(indices, sorted);
+            indices.reverse();
+            spec.sort_indices(&entries, &mut indices);
+            assert!(indices.windows(2).all(|w| spec.compare(&entries[w[0] as usize], &entries[w[1] as usize]) != Ordering::Greater));
+            assert_eq!(indices, sorted);
         }
     }
 

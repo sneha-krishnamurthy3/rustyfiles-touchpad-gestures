@@ -400,7 +400,7 @@ enum SelfTest {
                             ArchiveDrag.current = nil
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                                 check(fm.fileExists(atPath: d.appendingPathComponent("inner/note.txt").path), "a folder dragged out of an archive arrives whole")
-                                unreadable(root) { links(root) { inside(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { replacedPicture(root) { folderAlias(root) { ownFolderIcon(root) { listWheel(root) { finish(root) } } } } } } } } } }
+                                unreadable(root) { links(root) { inside(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { replacedPicture(root) { folderAlias(root) { ownFolderIcon(root) { listWheel(root) { hyperSearch(root) { finish(root) } } } } } } } } } } }
                             }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -831,6 +831,92 @@ enum SelfTest {
                 if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
             }
             wheelTest()
+        }
+    }
+
+    /// 22. HyperSearch (discussion 3314): what it asks Spotlight for, what it keeps of the answer
+    /// and in which order, and the panel's keys. Spotlight does not index the scratch folder, so
+    /// the rows are given to the panel here, and no real query runs.
+    private static func hyperSearch(_ root: URL, then done: @escaping () -> Void) {
+        // a copy that never had the switch touched has it off, and no second shortcut
+        check(UserDefaults.standard.object(forKey: "hyperSearch") != nil || (!AppSettings.hyperSearch && !GlobalHotKey.holds(.search)),
+              "HyperSearch and its shortcut are off until they are switched on")
+        check(GlobalHotKey.searchChoices.contains { $0.id == AppSettings.hyperSearchHotKey } && AppSettings.hyperSearchHotKey != AppSettings.globalHotKey,
+              "HyperSearch's shortcut is not the one that opens a window")
+
+        let condition = HyperSearchMatch.predicate("rep*rt \"q\" back\\slash why?")
+        func found(_ name: String) -> Bool { condition?.evaluate(with: ["kMDItemFSName": name]) ?? false }
+        check(HyperSearchMatch.predicate("  ") == nil && HyperSearchMatch.predicate("one") != nil
+                && found("My REP*RT \"q\" back\\slash why?.txt") && !found("My report \"q\" back\\slash why?.txt")
+                && !found("rep*rt \"q\" back\\slash whyX.txt") && !found("rep*rt back\\slash why?"),
+              "HyperSearch asks for every typed word in the name, with * ? \" and \\ as themselves")
+        check(HyperSearchMatch.named("It's a Résumé.pdf", ["resume", "it's"]) && !HyperSearchMatch.named("items.txt", ["it's"]),
+              "a name that only has the pieces of a typed word is not a result")
+
+        let home = "/Users/someone"
+        func kept(_ path: String) -> Bool { HyperSearchMatch.keeps(path, home: home) { $0.hasSuffix(".photoslibrary") || $0.hasSuffix(".app") } }
+        check(kept(home + "/Documents/report.pdf") && kept(home + "/Documents/Library/report.pdf") && kept("/Volumes/Disk/report.pdf")
+                && kept(home + "/Library/Mobile Documents/com~apple~CloudDocs/report.pdf") && kept(home + "/Library/CloudStorage/Dropbox/report.pdf")
+                && kept(home + "/Library/Mobile Documents/com~apple~Keynote/Documents/report.key") && kept(home + "/Pictures/Photos.photoslibrary"),
+              "HyperSearch keeps the user's files, the cloud folders in the Library included")
+        check(!kept(home + "/Library/Caches/report.pdf") && !kept("/Library/Logs/report.log") && !kept("/System/Library/report.plist")
+                && !kept("/usr/share/report") && !kept(home + "/.config/report.toml") && !kept(home + "/code/.git/report")
+                && !kept(home + "/Pictures/Photos.photoslibrary/report.db") && !kept("/Applications/Report.app")
+                && !kept("/Applications/Report.app/Contents/report.txt") && !kept(home + "/Library/Mobile Documents/com~apple~Keynote/Documents")
+                && !kept(home + "/code/node_modules/jest/report.js") && !kept(home + "/code/node_modules") && !kept(home + "/Library"),
+              "HyperSearch leaves out the Library and system folders, hidden items, the inside of packages, downloaded code and apps")
+
+        let order = HyperSearchMatch.merge(
+            [], with: [home + "/a/b/report.pdf", home + "/my preport.pdf", home + "/annual report.pdf", home + "/report.pdf", home + "/Library/report.pdf", home + "/notes.txt"],
+            words: ["report"], home: home) { _ in false }
+        check(order.map(\.path) == [home + "/report.pdf", home + "/a/b/report.pdf", home + "/annual report.pdf", home + "/my preport.pdf"],
+              "HyperSearch lists a name that starts with the word first, then a word's start, then the nearer item of two alike")
+        check(HyperSearchMatch.merge([], with: [home + "/a/reports", home + "/b/report.md"], words: ["report"], home: home) { _ in false }.first?.path == home + "/b/report.md",
+              "a file's extension does not put it behind a longer name in HyperSearch")
+        check(HyperSearchMatch.merge([], with: [home + "/Pictures/shots/docking", home + "/code/docs", home + "/Documents", home + "/code/doc.js"], words: ["doc"], home: home) { _ in false }
+                .map(\.path) == [home + "/Documents", home + "/code/doc.js", home + "/code/docs", home + "/Pictures/shots/docking"],
+              "a few typed letters find the folder near the top of the disk before the ones inside projects")
+        check(HyperSearchMatch.merge([], with: (0..<200).map { home + "/report \($0).txt" }, words: ["report"], home: home) { _ in false }.count == HyperSearchMatch.kept,
+              "HyperSearch keeps the best results only")
+
+        let dir = root.appendingPathComponent("hyper")
+        let folder = dir.appendingPathComponent("Found Folder"), file = dir.appendingPathComponent("found.txt")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: file.path, contents: Data("1".utf8))
+        func waitUntil(_ ready: @escaping () -> Bool, then next: @escaping (Bool) -> Void) {
+            let deadline = Date().addingTimeInterval(5)
+            func poll() {
+                if ready() { return next(true) }
+                if Date() >= deadline { return next(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { MainActor.assumeIsolated { poll() } }
+            }
+            poll()
+        }
+        let before = AppDelegate.shared.controllers
+        func shows(_ url: URL) -> Bool { AppDelegate.shared.controllers.contains { $0.current.standardizedFileURL == url.standardizedFileURL } }
+
+        HyperSearch.show()
+        HyperSearch.demoRows([folder, file])
+        let open = HyperSearch.isOpen
+        HyperSearch.demoKey(#selector(NSResponder.cancelOperation(_:)))
+        check(open && !HyperSearch.isOpen, "Esc closes HyperSearch")
+
+        // Return on the first row, the folder
+        HyperSearch.show()
+        HyperSearch.demoRows([folder, file])
+        HyperSearch.demoKey(#selector(NSResponder.insertNewline(_:)))
+        waitUntil({ shows(folder) }) { ok in
+            check(ok && !HyperSearch.isOpen, "Return on a folder in HyperSearch opens it in rustyfiles")
+            // ⌘Return on the second row, the file: its folder
+            HyperSearch.show()
+            HyperSearch.demoRows([folder, file])
+            HyperSearch.demoKey(#selector(NSResponder.moveDown(_:)))
+            HyperSearch.demoKey(#selector(NSResponder.insertNewline(_:)), reveal: true)
+            waitUntil({ shows(dir) }) { ok in
+                check(ok && !HyperSearch.isOpen, "⌘Return in HyperSearch shows the item's folder in rustyfiles")
+                for wc in AppDelegate.shared.controllers where !before.contains(where: { $0 === wc }) { wc.close() }
+                done()
+            }
         }
     }
 }

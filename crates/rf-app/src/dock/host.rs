@@ -26,6 +26,7 @@
 //! shows or hides a window is made from a foreground-executor task, which runs from the message loop with nothing borrowed (this is
 //! also how GPUI's own `Window::resize` does it).
 
+use crate::settings::SettingsExt as _;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
@@ -1116,7 +1117,7 @@ pub fn request_layout(cx: &mut App) {
 }
 
 /// A middle island's frame of the animation: where its glass is inside its window (device px) and which parts of the window take the
-/// pointer. Called for every frame while the icons are magnified (and when the layout changes). Nothing is sent when neither differs
+/// pointer: the glass, icons that stand out of it, and item-aligned strips to the window edge. Called for every frame while the icons are
 /// from what was sent last. What is sent goes in ONE task from the message loop, the region first and then the glass: the window's
 /// region only ever lags the scene by the task, and never lets the system clip a glass or an icon that has just grown (the region is
 /// only a pixel larger than they are).

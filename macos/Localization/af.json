@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Wat met opstart oopmaak, oopmaak met aanmelding, in die agtergrond loop",
 "Which app opens which file": "Watter program watter lêer oopmaak",
 "git could not be started": "git kon nie begin word nie",
-"macOS integration": "macOS-integrasie"
+"macOS integration": "macOS-integrasie",
+"Open disk images as Finder does": "Maak skyfbeelde oop soos Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "’n .dmg maak oop in sy eie Finder-venster, met sy agtergrond en uitleg (’n program se installeerder, byvoorbeeld). Af: die skyf maak hier oop soos ’n vouer.",
+"Searching…": "Soek tans…",
+"Nothing found": "Niks gevind nie",
+"Services": "Dienste",
+"No files or folders found": "Geen lêers of vouers gevind nie",
+"Search files and folders": "Soek lêers en vouers",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "’n Soekveld oor watter program ook al voor is: dit vind lêers en vouers volgens naam. Return maak die item oop, ⌘Return wys dit in sy vouer.",
+"Shortcut that opens HyperSearch": "Kortpad wat HyperSearch oopmaak",
+"It works from any app while rustyfiles is running.": "Dit werk uit enige program solank rustyfiles loop.",
+"git config failed": "git config het misluk",
+"git config gave an incomplete answer": "git config het ’n onvolledige antwoord gegee",
+"A filter in the repository's settings cannot be switched off safely: %@": "’n Filter in die bewaarplek se instellings kan nie veilig afgeskakel word nie: %@"
 }

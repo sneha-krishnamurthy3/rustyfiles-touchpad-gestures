@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Ang bubukas sa simula, pagbubukas sa login, pagtakbo sa background",
 "Which app opens which file": "Aling app ang magbubukas ng aling file",
 "git could not be started": "Hindi masimulan ang git",
-"macOS integration": "Integration sa macOS"
+"macOS integration": "Integration sa macOS",
+"Open disk images as Finder does": "Buksan ang mga disk image gaya ng Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Bubukas ang isang .dmg sa sarili nitong Finder window, kasama ang background at ayos nito (halimbawa, installer ng isang app). Naka-off: bubukas ang disk dito na parang folder.",
+"Searching…": "Naghahanap…",
+"Nothing found": "Walang nakita",
+"Services": "Mga Serbisyo",
+"No files or folders found": "Walang nakitang file o folder",
+"Search files and folders": "Maghanap ng mga file at folder",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Isang search field sa ibabaw ng anumang app na nasa harap: hinahanap nito ang mga file at folder ayon sa pangalan. Binubuksan ng Return ang item, ipinapakita ito ng ⌘Return sa folder nito.",
+"Shortcut that opens HyperSearch": "Shortcut na nagbubukas ng HyperSearch",
+"It works from any app while rustyfiles is running.": "Gumagana ito mula sa anumang app habang tumatakbo ang rustyfiles.",
+"git config failed": "Nabigo ang git config",
+"git config gave an incomplete answer": "Hindi kumpleto ang sagot ng git config",
+"A filter in the repository's settings cannot be switched off safely: %@": "Hindi ligtas na maisasara ang isang filter sa mga setting ng repository: %@"
 }

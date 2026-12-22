@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Шта се отвара при покретању, отварање при пријави, рад у позадини",
 "Which app opens which file": "Која апликација отвара коју датотеку",
 "git could not be started": "git није могао да се покрене",
-"macOS integration": "Интеграција са macOS-ом"
+"macOS integration": "Интеграција са macOS-ом",
+"Open disk images as Finder does": "Отварај слике диска као Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg се отвара у сопственом прозору Finder-а, са својом позадином и распоредом (на пример инсталер апликације). Искључено: диск се отвара овде као фасцикла.",
+"Searching…": "Претрага…",
+"Nothing found": "Ништа није пронађено",
+"Services": "Услуге",
+"No files or folders found": "Нису пронађене датотеке ни фасцикле",
+"Search files and folders": "Претражи датотеке и фасцикле",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Поље за претрагу изнад апликације која је у првом плану: проналази датотеке и фасцикле по називу. Return отвара ставку, ⌘Return је приказује у њеној фасцикли.",
+"Shortcut that opens HyperSearch": "Пречица која отвара HyperSearch",
+"It works from any app while rustyfiles is running.": "Ради из било које апликације док је rustyfiles покренут.",
+"git config failed": "git config није успео",
+"git config gave an incomplete answer": "git config је дао непотпун одговор",
+"A filter in the repository's settings cannot be switched off safely: %@": "Филтер у подешавањима спремишта не може се безбедно искључити: %@"
 }

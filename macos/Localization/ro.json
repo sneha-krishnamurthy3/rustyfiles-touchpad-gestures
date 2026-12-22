@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Ce se deschide la pornire, deschiderea la autentificare, rularea în fundal",
 "Which app opens which file": "Ce aplicație deschide ce fișier",
 "git could not be started": "git nu a putut fi pornit",
-"macOS integration": "Integrare cu macOS"
+"macOS integration": "Integrare cu macOS",
+"Open disk images as Finder does": "Deschide imaginile de disc ca Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Un .dmg se deschide în propria fereastră Finder, cu fundalul și aranjarea sa (de exemplu, programul de instalare al unei aplicații). Dezactivat: discul se deschide aici ca un dosar.",
+"Searching…": "Se caută…",
+"Nothing found": "Nu s-a găsit nimic",
+"Services": "Servicii",
+"No files or folders found": "Nu s-au găsit fișiere sau dosare",
+"Search files and folders": "Caută fișiere și dosare",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Un câmp de căutare deasupra oricărei aplicații din față: găsește fișiere și dosare după nume. Return deschide elementul, ⌘Return îl arată în dosarul său.",
+"Shortcut that opens HyperSearch": "Scurtătura care deschide HyperSearch",
+"It works from any app while rustyfiles is running.": "Funcționează din orice aplicație cât timp rustyfiles rulează.",
+"git config failed": "git config a eșuat",
+"git config gave an incomplete answer": "git config a dat un răspuns incomplet",
+"A filter in the repository's settings cannot be switched off safely: %@": "Un filtru din configurările depozitului nu poate fi dezactivat în siguranță: %@"
 }

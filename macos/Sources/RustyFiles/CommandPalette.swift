@@ -211,8 +211,8 @@ final class CommandPalette: NSObject, NSTextFieldDelegate, NSTableViewDataSource
 
     /// How well `query` matches `text`: the query inside the text (more at its start or at the
     /// start of a word), or the query's letters as runs that each begin a word ("nf" finds
-    /// "New Folder"). nil: no match.
-    static func score(_ query: String, _ text: String) -> Int? {
+    /// "New Folder"). nil: no match. HyperSearch orders its results with it, on a queue of its own.
+    nonisolated static func score(_ query: String, _ text: String) -> Int? {
         let q = query.lowercased(), t = text.lowercased()
         guard !q.isEmpty else { return 0 }
         func boundary(_ c: Character?) -> Bool { c == nil || !(c!.isLetter || c!.isNumber) }
@@ -394,8 +394,8 @@ private final class PalettePanel: NSPanel {
     }
 }
 
-/// The palette's glass card.
-private final class PaletteBackground: NSView {
+/// The palette's glass card (HyperSearch's too).
+final class PaletteBackground: NSView {
     private let glass = NSGlassEffectView()
 
     override init(frame: NSRect) {

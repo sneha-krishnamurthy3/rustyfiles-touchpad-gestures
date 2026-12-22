@@ -45,9 +45,8 @@ const FILE_NAME_MATCH: i32 = 60;
 const RUN_COMMAND: i32 = 990;
 /// Results per kind.
 const MAX_APPS: usize = 4;
-pub(crate) const DEFAULT_FILE_RESULT_LIMIT: usize = 7;
-/// The most file candidates the index returns per drive (issue 1847).
-pub(crate) const MAX_FILE_RESULT_LIMIT: usize = 60;
+// how many files are listed, and the most the index returns per drive (issue 1847): in rf-settings, the setting is read with them
+pub(crate) use rf_settings::{DEFAULT_FILE_RESULT_LIMIT, MAX_FILE_RESULT_LIMIT};
 const MAX_BOOKMARKS: usize = 3;
 /// Minimum pointer travel (logical px) before a held press becomes a file drag.
 const DRAG_THRESHOLD_PX: f32 = 8.0;
@@ -1168,13 +1167,8 @@ pub(crate) fn search_files(query: &str, index_on: bool) -> FilesFound {
             }
         }
     }
-    // what was opened before is always a candidate (the cap above could leave it out); only a
-    // name that matches is looked for on the disk
-    for u in used.values() {
-        if let Target::Path { path, .. } = &u.target
-            && (glob || score(&file_name(path), &q).is_some())
-            && path.exists()
-        {
+    for path in matching_history(&used, query) {
+        if path.exists() {
             add(path.clone(), &mut hits);
         }
     }
@@ -1193,6 +1187,20 @@ pub(crate) fn search_files(query: &str, index_on: bool) -> FilesFound {
         }
     }
     FilesFound { items: f, index_building, index_off }
+}
+
+/// History can include a file beyond the index's result cap. Only probe matching paths on disk.
+fn matching_history<'a>(used: &'a HashMap<String, Use>, query: &str) -> impl Iterator<Item = &'a PathBuf> {
+    let q = fold(query.trim());
+    // Index hits already matched the wildcard, but a history entry has not.
+    let glob = query.contains(['*', '?']).then(|| rf_win::search::name_matcher(query));
+    used.values().filter_map(move |u| match &u.target {
+        Target::Path { path, .. } => {
+            let name = file_name(path);
+            glob.as_ref().map_or_else(|| score(&name, &q).is_some(), |matches| matches(&name)).then_some(path)
+        }
+        _ => None,
+    })
 }
 
 /// What was opened before (for the candidates it adds) and what use lifts an item by for this query: how often it is opened
@@ -1875,6 +1883,9 @@ impl Render for QuickSearch {
                     .group("qs-row")
                     .relative()
                     .h(px(ROW_H))
+                    // the list has a max height and scrolls: a row that may shrink is pressed down to its icon instead when
+                    // the results are taller than the list (a letter or two typed), and the rows touch (issue 4416)
+                    .flex_shrink_0()
                     .px_2()
                     .gap_3()
                     .items_center()
@@ -2124,6 +2135,20 @@ mod tests {
 
     // (not `super::*`: gpui's own `test` attribute would come with it)
     use super::{Bookmark, Section, Target, WebSearch, direct_web_url, drag_path, fold, parse_bookmarks, recycle_bin_item, score, score_with, search, web_url};
+
+    #[test]
+    fn punctuation_in_a_web_query_does_not_bring_back_unrelated_files() {
+        use super::{Use, matching_history};
+        let target = Target::Path { path: "Report7.PDF".into(), dir: false };
+        let used = [(target.key(), Use { count: 50, last: 1, title: String::new(), detail: String::new(), target })].into();
+        for query in ["what is rust?", "why * here", "*.txt", "report??.pdf", "report* ext:txt"] {
+            assert_eq!(matching_history(&used, query).count(), 0, "{query}");
+        }
+        for query in ["report", "*.pdf", "REPORT?.pdf", "report* ext:pdf", "*"] {
+            assert_eq!(matching_history(&used, query).count(), 1, "{query}");
+        }
+        assert_eq!(web_url(WebSearch::Google, "why? *"), "https://www.google.com/search?q=why%3F+%2A");
+    }
 
     #[test]
     fn forgetting_one_item_takes_its_use_and_its_choices_and_nothing_else() {

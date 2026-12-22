@@ -515,7 +515,16 @@ fn user_dirs() -> anyhow::Result<(Vec<PathBuf>, bool)> {
         })
         .collect();
     let mut complete = true;
-    let dirs = crate::desktop::binwatch::bin_dirs(&letters, &sid).into_iter().filter(|d| match d.try_exists() {
+    // a FAT or exFAT volume has no per-user bin folders: Windows puts the $I/$R files straight into X:\$Recycle.Bin (seen on an
+    // exFAT disk here, 2026-12-21), and the bin looked empty in rustyfiles while Explorer's was full (issue 4722)
+    let dirs: Vec<PathBuf> = letters
+        .iter()
+        .map(|&l| {
+            let fs = crate::drives::label_and_fs_of(Path::new(&format!("{l}:\\"))).map(|(_, fs)| fs).unwrap_or_default();
+            bin_dir_for(l, &sid, &fs)
+        })
+        .collect();
+    let dirs = dirs.into_iter().filter(|d| match d.try_exists() {
         Ok(exists) => exists,
         // Empty card readers can have a drive letter but no mounted medium.
         Err(e) if e.raw_os_error() == Some(windows::Win32::Foundation::ERROR_NOT_READY.0 as i32) => false,
@@ -526,6 +535,13 @@ fn user_dirs() -> anyhow::Result<(Vec<PathBuf>, bool)> {
         }
     }).collect();
     Ok((dirs, complete))
+}
+
+/// The folder of a drive's Recycle Bin that holds this user's `$I`/`$R` files: `X:\$Recycle.Bin\<SID>` on NTFS and ReFS, the bin's own
+/// root on FAT, FAT32 and exFAT, which have no per-user folders (issue 4722).
+fn bin_dir_for(letter: char, sid: &str, file_system: &str) -> PathBuf {
+    let root = PathBuf::from(format!("{letter}:\\$Recycle.Bin"));
+    if file_system.to_ascii_uppercase().contains("FAT") { root } else { root.join(sid) }
 }
 
 fn directory_attribute(attributes: u32) -> bool {
@@ -720,6 +736,16 @@ fn keys_of_dirs(dirs: &[PathBuf]) -> anyhow::Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    /// Issue 4722: on FAT and exFAT the bin's files stand in the bin's root, on NTFS in the user's own folder.
+    #[test]
+    fn a_fat_volume_keeps_its_bin_files_in_the_bin_root() {
+        use std::path::PathBuf;
+        assert_eq!(super::bin_dir_for('F', "S-1-5-21-1", "exFAT"), PathBuf::from(r"F:\$Recycle.Bin"));
+        assert_eq!(super::bin_dir_for('G', "S-1-5-21-1", "FAT32"), PathBuf::from(r"G:\$Recycle.Bin"));
+        assert_eq!(super::bin_dir_for('C', "S-1-5-21-1", "NTFS"), PathBuf::from(r"C:\$Recycle.Bin\S-1-5-21-1"));
+        assert_eq!(super::bin_dir_for('D', "S-1-5-21-1", ""), PathBuf::from(r"D:\$Recycle.Bin\S-1-5-21-1"), "unknown: as before");
+    }
+
     use super::*;
 
     /// Items of the bin dropped on a folder (issue 1817), as a drop on one of our windows hands them over (their `$R` paths): they

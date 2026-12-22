@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Какво се отваря при стартиране, стартиране при вход, работа във фонов режим",
 "Which app opens which file": "Кое приложение какъв файл отваря",
 "git could not be started": "git не можа да бъде стартиран",
-"macOS integration": "Интеграция с macOS"
+"macOS integration": "Интеграция с macOS",
+"Open disk images as Finder does": "Отваряне на дискови образи като Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Файл .dmg се отваря в собствен прозорец на Finder с фона и подредбата си (например инсталатор на приложение). Изключено: дискът се отваря тук като папка.",
+"Searching…": "Търсене…",
+"Nothing found": "Нищо не е намерено",
+"Services": "Услуги",
+"No files or folders found": "Няма намерени файлове или папки",
+"Search files and folders": "Търсене на файлове и папки",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Поле за търсене над което и да е приложение отпред: намира файлове и папки по име. Return отваря елемента, ⌘Return го показва в папката му.",
+"Shortcut that opens HyperSearch": "Клавишна комбинация за HyperSearch",
+"It works from any app while rustyfiles is running.": "Работи от всяко приложение, докато rustyfiles е стартиран.",
+"git config failed": "git config не успя",
+"git config gave an incomplete answer": "git config даде непълен отговор",
+"A filter in the repository's settings cannot be switched off safely: %@": "Филтър в настройките на хранилището не може да бъде изключен безопасно: %@"
 }

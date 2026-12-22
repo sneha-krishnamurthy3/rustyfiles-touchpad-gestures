@@ -39,7 +39,15 @@ pub fn local_path(target: &str) -> Option<PathBuf> {
 }
 
 /// The bar's bookmarks, read from the file once and kept here while the app runs.
-pub struct Bookmarks(pub Vec<Bookmark>);
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Bookmarks {
+    pub items: Vec<Bookmark>,
+    /// Set when `load` could not read an existing file (such as a lock or permission error)
+    /// so a later `save` does not overwrite the user's bookmarks with an empty list.
+    #[serde(skip)]
+    unreadable: bool,
+}
 
 impl Global for Bookmarks {}
 
@@ -50,38 +58,53 @@ fn file() -> Option<PathBuf> {
 /// The bar's bookmarks (read from the file the first time).
 pub fn items(cx: &mut App) -> Vec<Bookmark> {
     if !cx.has_global::<Bookmarks>() {
-        cx.set_global(Bookmarks(file().map(|f| load(&f)).unwrap_or_default()));
+        cx.set_global(file().map(|f| load(&f)).unwrap_or_default());
     }
-    cx.global::<Bookmarks>().0.clone()
+    cx.global::<Bookmarks>().items.clone()
 }
 
-/// Reads the bookmarks file. A file that cannot be read or understood is moved aside, the
-/// way the settings file is, so the next save cannot silently overwrite what the user may
-/// still repair: the bar starts empty, the old bookmarks stay in the `.bozuk-` copy.
-fn load(path: &Path) -> Vec<Bookmark> {
+/// Reads the bookmarks file. A damaged file is moved aside, the way the settings file is, so the
+/// next save cannot silently overwrite what the user may still repair: the bar starts empty, the
+/// old bookmarks stay in the `.bozuk-` copy. An existing file that could not be opened (such as a
+/// lock or permission error) stays in place and marks the store unreadable.
+fn load(path: &Path) -> Bookmarks {
     let text = match rf_core::read_config(path) {
         Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(e) => {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Bookmarks::default(),
+        // Not valid text (a damaged file, not a passing lock): keep it aside like a bad JSON.
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
             log::warn!("bookmarks: {e}");
             rf_core::backup_corrupt(path);
-            return Vec::new();
+            return Bookmarks::default();
+        }
+        Err(e) => {
+            log::warn!("bookmarks: {e}");
+            return Bookmarks {
+                items: Vec::new(),
+                unreadable: true,
+            };
         }
     };
-    match serde_json::from_str::<Vec<Bookmark>>(text.trim_start_matches('\u{feff}')) {
-        Ok(list) => list,
+    match serde_json::from_str::<Bookmarks>(text.trim_start_matches('\u{feff}')) {
+        Ok(store) => store,
         Err(e) => {
             log::warn!("bookmarks: {e}");
             rf_core::backup_corrupt(path);
-            Vec::new()
+            Bookmarks::default()
         }
     }
 }
 
 /// Writes the bookmarks file whole or not at all: write-then-rename, as the settings save
 /// does, so a crash never leaves a half-written file for the next start to move aside.
-fn save(path: &Path, list: &[Bookmark]) -> std::io::Result<()> {
-    let text = serde_json::to_string_pretty(list).map_err(|e| std::io::Error::other(e))?;
+fn save(path: &Path, store: &Bookmarks) -> std::io::Result<()> {
+    if store.unreadable {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "bookmarks file could not be read; refusing to overwrite",
+        ));
+    }
+    let text = serde_json::to_string_pretty(store).map_err(|e| std::io::Error::other(e))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -98,9 +121,12 @@ fn save(path: &Path, list: &[Bookmark]) -> std::io::Result<()> {
 
 /// Changes the bar's bookmarks, writes them to the file (off this thread) and draws the windows again.
 pub fn update(cx: &mut App, f: impl FnOnce(&mut Vec<Bookmark>)) {
-    let mut list = items(cx);
-    f(&mut list);
-    cx.set_global(Bookmarks(list.clone()));
+    if !cx.has_global::<Bookmarks>() {
+        cx.set_global(file().map(|f| load(&f)).unwrap_or_default());
+    }
+    let mut store = cx.global::<Bookmarks>().clone();
+    f(&mut store.items);
+    cx.set_global(store.clone());
     if let Some(path) = file() {
         // writes take turns, and a write that a newer change has already passed is skipped:
         // two quick changes must not land in the wrong order and bring the older list back
@@ -112,7 +138,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Vec<Bookmark>)) {
             if mine < LATEST.load(std::sync::atomic::Ordering::Relaxed) {
                 return;
             }
-            if let Err(e) = save(&path, &list) {
+            if let Err(e) = save(&path, &store) {
                 log::warn!("bookmarks save: {e}");
             }
         });
@@ -297,7 +323,7 @@ pub fn to_html(items: &[Bookmark]) -> String {
 #[cfg(test)]
 mod tests {
     // (not `super::*`: GPUI's own `test` attribute would come with it and stand for the standard one)
-    use super::{Bookmark, load, parse_html, save, to_html};
+    use super::{Bookmark, Bookmarks, load, parse_html, save, to_html};
 
     const SAMPLE: &str = r#"<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
@@ -353,12 +379,12 @@ mod tests {
         let path = dir.join("bookmarks.json");
 
         // no file yet: an empty bar, and nothing set aside
-        assert!(load(&path).is_empty());
+        assert!(load(&path).items.is_empty());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
 
         // a damaged file: an empty bar, but the file itself survives under its `.bozuk-` name
         std::fs::write(&path, "[{\"kind\":\"link\",\"name\":\"cut off\"").unwrap();
-        assert!(load(&path).is_empty());
+        assert!(load(&path).items.is_empty());
         assert!(!path.exists());
         let kept: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).collect();
         assert_eq!(kept.len(), 1);
@@ -367,8 +393,9 @@ mod tests {
 
         // saving after that writes a fresh file and leaves the kept copy alone
         let list = vec![Bookmark::Link { name: "Tools".into(), target: r"C:\Tools".into() }];
-        save(&path, &list).unwrap();
-        assert_eq!(load(&path), list);
+        let store = Bookmarks { items: list.clone(), unreadable: false };
+        save(&path, &store).unwrap();
+        assert_eq!(load(&path).items, list);
         assert!(kept[0].exists());
         // and no temporary file is left behind
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
@@ -381,5 +408,51 @@ mod tests {
         let items = parse_html(SAMPLE);
         assert_eq!(parse_html(&to_html(&items)), items);
         assert!(to_html(&items).contains("file:///D:/Projects/My%20Folder"));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn an_unreadable_bookmarks_file_is_not_overwritten_on_save() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = std::env::temp_dir().join(format!("rf-bookmarks-locked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bookmarks.json");
+
+        let original = Bookmarks {
+            items: vec![Bookmark::Link {
+                name: "Projects".into(),
+                target: r"D:\Projects".into(),
+            }],
+            unreadable: false,
+        };
+        save(&path, &original).unwrap();
+
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        let mut loaded = load(&path);
+        drop(lock);
+
+        assert!(loaded.items.is_empty());
+        assert!(path.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+        loaded.items.push(Bookmark::Link {
+            name: "New".into(),
+            target: r"C:\New".into(),
+        });
+        let err = save(&path, &loaded).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+
+        let recovered = load(&path);
+        assert_eq!(recovered.items, original.items);
+        save(&path, &recovered).unwrap();
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

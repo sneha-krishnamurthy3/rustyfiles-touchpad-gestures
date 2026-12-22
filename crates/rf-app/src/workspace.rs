@@ -165,6 +165,22 @@ fn tab_bar_snap_hit(cursor: (i32, i32), win_rect: [i32; 4], scale: f32, already_
     }
 }
 
+/// Whether `cursor` (device px) is over the column of tabs, `column_w` logical px wide, down the left of a window that draws its
+/// tabs there (issue 1790): such a window has no tabs along its top, so a tab dragged from another window snaps in over the column
+/// (issue 4285; before, only its top band took the tab).
+/// `already_snapped` adds hysteresis as [`tab_bar_snap_hit`] does: 16 px around, and 20 px more into the window, as the strip's
+/// band reaches 20 px further down, so the tab tears back out once the pointer is over the file list.
+fn tab_column_snap_hit(cursor: (i32, i32), win_rect: [i32; 4], scale: f32, column_w: f32, already_snapped: bool) -> bool {
+    let right = win_rect[0] + (column_w * scale).round() as i32;
+    if already_snapped {
+        let pad = (16.0 * scale).round() as i32;
+        let pad_in = (20.0 * scale).round() as i32;
+        cursor.0 >= win_rect[0] - pad && cursor.0 < right + pad_in && cursor.1 >= win_rect[1] - pad && cursor.1 < win_rect[3] + pad
+    } else {
+        cursor.0 >= win_rect[0] && cursor.0 < right && cursor.1 >= win_rect[1] && cursor.1 < win_rect[3]
+    }
+}
+
 /// Target tab index inside a window's tab bar using its actual rendered tab widths.
 /// When `current_ix` is `Some(cur)`, only swaps with an adjacent neighbor once the cursor crosses that neighbor's midpoint (no oscillation).
 fn tab_snap_slot_from_widths(rel_x_logical: f32, widths: &[f32], current_ix: Option<usize>, pinned_count: usize, scroll_x: f32) -> usize {
@@ -197,17 +213,48 @@ fn tab_snap_slot_from_widths(rel_x_logical: f32, widths: &[f32], current_ix: Opt
     widths.len()
 }
 
-fn reorder_snapped_tab(snap: &mut SnappedTab, cursor_x: i32, cx: &mut App) {
+/// [`tab_snap_slot_from_widths`] for a window that draws its tabs in the column at its left (issues 1790, 4285), from the pointer's height
+/// in that window. `tab_widths` is only written by the strip at the top, so it is empty or stale there, and every row of the column
+/// is `VTAB_ROW_H` high anyway: the rows are counted down from under the column's header and its "+" row, with the line that
+/// stands between the pinned tabs and the others (`render_vertical_tabs`). `scroll_y` is the list's scroll offset (zero or less).
+fn vtab_snap_slot(rel_y_logical: f32, header_h: f32, tab_count: usize, current_ix: Option<usize>, pinned_count: usize, scroll_y: f32) -> usize {
+    const GAP: f32 = 4.0;
+    if tab_count == 0 {
+        return pinned_count;
+    }
+    // the header, then the "+" row and its bottom margin, then the list
+    let list_top = header_h + VTAB_ROW_H + GAP + scroll_y;
+    // the line is 1 px with a 4 px margin above and below it, and takes one more gap in the list
+    let line = if pinned_count > 0 && pinned_count < tab_count { 1.0 + 4.0 + 4.0 + GAP } else { 0.0 };
+    let middle = |i: usize| list_top + i as f32 * (VTAB_ROW_H + GAP) + if i >= pinned_count { line } else { 0.0 } + VTAB_ROW_H * 0.5;
+    if let Some(cur) = current_ix {
+        let cur = cur.min(tab_count - 1);
+        if cur > pinned_count && rel_y_logical < middle(cur - 1) {
+            return cur - 1;
+        }
+        if cur + 1 < tab_count && rel_y_logical > middle(cur + 1) {
+            return cur + 1;
+        }
+        return cur;
+    }
+    (pinned_count..tab_count).find(|&i| rel_y_logical < middle(i)).unwrap_or(tab_count)
+}
+
+fn reorder_snapped_tab(snap: &mut SnappedTab, cursor: (i32, i32), cx: &mut App) {
     if !snap.added {
         return;
     }
     let Some(ws) = snap.ws.upgrade() else { return };
-    let rel_x = (cursor_x - snap.rect[0]) as f32 / snap.scale;
+    let rel_x = (cursor.0 - snap.rect[0]) as f32 / snap.scale;
+    let rel_y = (cursor.1 - snap.rect[1]) as f32 / snap.scale;
     let _ = snap.handle.update(cx, |_, w, cx| {
         ws.update(cx, |ws, cx| {
             let pinned = ws.tabs.iter().take_while(|t| t.pinned).count();
-            let scroll_x = f32::from(ws.tab_scroll.offset().x);
-            let slot = tab_snap_slot_from_widths(rel_x, &ws.tab_widths, Some(snap.tab_ix), pinned, scroll_x);
+            let scroll = ws.tab_scroll.offset();
+            let slot = match ws.tab_column_w(cx) {
+                Some(_) => vtab_snap_slot(rel_y, f32::from(theme::titlebar_h()), ws.tabs.len(), Some(snap.tab_ix), pinned, f32::from(scroll.y)),
+                None => tab_snap_slot_from_widths(rel_x, &ws.tab_widths, Some(snap.tab_ix), pinned, f32::from(scroll.x)),
+            };
             if slot != snap.tab_ix && snap.tab_ix < ws.tabs.len() && slot < ws.tabs.len() {
                 ws.move_tab(snap.tab_ix, slot, w, cx);
                 snap.tab_ix = slot;
@@ -456,11 +503,14 @@ fn show_tab_drag_popup(
                 // 1. Already snapped into another window's tab bar: reorder live or tear back out.
                 if let Some(mut snap) = cx.global_mut::<TabDragPopupHost>().snapped.take() {
                     if let Some(r) = snapped_rect
-                        && tab_bar_snap_hit(c, r, snap.scale, true)
-                        && snap.ws.upgrade().is_some()
+                        && let Some(t_ws) = snap.ws.upgrade()
+                        && match t_ws.read(cx).tab_column_w(cx) {
+                            Some(column_w) => tab_column_snap_hit(c, r, snap.scale, column_w, true),
+                            None => tab_bar_snap_hit(c, r, snap.scale, true),
+                        }
                     {
                         snap.rect = r;
-                        reorder_snapped_tab(&mut snap, c.0, cx);
+                        reorder_snapped_tab(&mut snap, c, cx);
                         let hwnd_keep = snap.hwnd;
                         cx.global_mut::<TabDragPopupHost>().snapped = Some(snap);
                         return (TabDragStep::Noop, hwnd_keep);
@@ -489,8 +539,14 @@ fn show_tab_drag_popup(
                         (t_hwnd == under).then_some((t_handle, t_ws, up, t_scale))
                     });
                     if let Some((t_handle, t_ws_weak, t_ws, t_scale)) = target {
-                        if tab_bar_snap_hit(c, r, t_scale, false) {
+                        let column_w = t_ws.read(cx).tab_column_w(cx);
+                        let over_tabs = match column_w {
+                            Some(w) => tab_column_snap_hit(c, r, t_scale, w, false),
+                            None => tab_bar_snap_hit(c, r, t_scale, false),
+                        };
+                        if over_tabs {
                             let rel_x = (c.0 - r[0]) as f32 / t_scale;
+                            let rel_y = (c.1 - r[1]) as f32 / t_scale;
                             let loc_clone = loc.clone();
                             let snap_info = t_handle
                                 .update(cx, |_, w, cx| {
@@ -498,8 +554,11 @@ fn show_tab_drag_popup(
                                         let prev_active = ws.active;
                                         let before = ws.tabs.len();
                                         let pinned_cnt = ws.tabs.iter().take_while(|t| t.pinned).count();
-                                        let scroll_x = f32::from(ws.tab_scroll.offset().x);
-                                        let want_slot = tab_snap_slot_from_widths(rel_x, &ws.tab_widths, None, pinned_cnt, scroll_x);
+                                        let scroll = ws.tab_scroll.offset();
+                                        let want_slot = match column_w {
+                                            Some(_) => vtab_snap_slot(rel_y, f32::from(theme::titlebar_h()), before, None, pinned_cnt, f32::from(scroll.y)),
+                                            None => tab_snap_slot_from_widths(rel_x, &ws.tab_widths, None, pinned_cnt, f32::from(scroll.x)),
+                                        };
                                         ws.open_tab(loc_clone, w, cx);
                                         // Snap in at full size: the new-tab grow-from-28px animation looks choppy while dragging across slots.
                                         ws.tab_anim = None;
@@ -596,7 +655,7 @@ impl Render for TabDrag {
                 if cx.global::<TabDragPopupHost>().snapped.is_some() && cx.global::<TabDragPopupHost>().last_cursor != Some(c) {
                     let mut snap = cx.global_mut::<TabDragPopupHost>().snapped.take();
                     if let Some(ref mut s) = snap {
-                        reorder_snapped_tab(s, c.0, cx);
+                        reorder_snapped_tab(s, c, cx);
                     }
                     let h = cx.global_mut::<TabDragPopupHost>();
                     h.snapped = snap;
@@ -824,6 +883,8 @@ pub struct Workspace {
     /// The engine has drawn this window's glass and the window is see-through now. Until then it keeps its Mica: a transparent window
     /// with nothing behind it shows the desktop through the palette's translucent layers.
     glass_shown: bool,
+    /// The window is cloaked until its glass shows (`GLASS_REVEAL_WAIT`).
+    glass_cloaked: bool,
     /// How the engine last said it keeps the windows out of the capture: the settings page's note depends on it, and the engine can
     /// change it later (a session that fails makes it fall back).
     glass_capture: rf_win::glass::CaptureMode,
@@ -1141,6 +1202,29 @@ pub fn show_settings(cx: &mut App) -> bool {
         }
     }
     crate::open_main_window_made(Some(Location::Settings), None, None, cx)
+}
+
+/// The "What's new" page, asked for from outside a window (the About page's row, the one-time offer after an update): the tab that
+/// shows it comes forward, else a tab is opened in the window that was opened last (an Open / Save picker is another app's dialog,
+/// as in `show_settings`), else a window is. Says whether it is taken care of.
+pub fn show_whats_new(cx: &mut App) -> bool {
+    let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
+    for (handle, ws) in list.into_iter().rev() {
+        let Some(ws) = ws.upgrade() else { continue };
+        if ws.read(cx).picker.is_some() {
+            continue;
+        }
+        let shown = handle
+            .update(cx, |_, window, cx| {
+                ws.update(cx, |w, cx| w.open_tab(Location::WhatsNew, window, cx));
+                window.activate_window();
+            })
+            .is_ok();
+        if shown {
+            return true;
+        }
+    }
+    crate::open_main_window_made(Some(Location::WhatsNew), None, None, cx)
 }
 
 /// Whether `path` lives on drive `letter` (`E:\…`, `\\?\E:\…`).
@@ -1664,6 +1748,13 @@ fn timed_close_step<R>(what: &str, f: impl FnOnce() -> R) -> R {
     r
 }
 
+/// Every window, for quit paths that never go through `on_window_should_close` (see `save_and_quit`).
+pub(crate) fn hide_all_windows(cx: &mut App) {
+    for w in cx.windows() {
+        let _ = w.update(cx, |_, window, _| Workspace::hide_window(window));
+    }
+}
+
 pub fn save_all_sessions(cx: &mut App) {
     let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
     for (handle, ws) in list {
@@ -2184,7 +2275,7 @@ mod search_history_tests {
 
 /// The pages a window keeps in one tab: asked for again, the tab that shows them comes to the front (issues 281, 300, 1412).
 fn one_tab_per_window(loc: &Location) -> bool {
-    matches!(loc, Location::Settings | Location::RecycleBin | Location::Downloads)
+    matches!(loc, Location::Settings | Location::RecycleBin | Location::Downloads | Location::WhatsNew)
 }
 
 /// Whether two places are the same one for a tab that is there already: equal, or This PC and Home when `this_pc_opens_home` turns
@@ -2646,19 +2737,18 @@ impl Workspace {
         window.on_window_should_close(cx, move |window, cx| {
             note_close_asked();
             mark_closing(crate::look::window::hwnd_of(window));
+            // The window goes off the screen FIRST, before the saves below: what follows a closing window can take a while
+            // (when it was the last one, the quit waits for the search index to come to rest (`save_and_quit`, up to 2 s, on this
+            // thread on purpose), and the window is only destroyed after that), so the window stood there for a second or two
+            // after the click, longer the longer it had been open, because the index then has more to write (issue 3699, since
+            // 1.3.0; the cause was pointed out in pull request 3892). Measured with a quit made to wait 1.5 s: the window was
+            // gone after 1510 ms without this and after 6 ms with it. Hiding does not disturb the save: placement is read
+            // through the window handle, not from what is on screen.
+            Self::hide_window(window);
             if let Some(ws) = ws.upgrade() {
                 timed_close_step("saving the session and the settings", || ws.update(cx, |w, cx| w.save_session(window, cx)));
             }
             timed_close_step("releasing the preview host", || Self::release_preview_host(window));
-            // The window goes off the screen NOW. What follows a closing window can take a while: when it was the last one, the
-            // quit waits for the search index to come to rest (`save_and_quit`, up to 2 s, on this thread on purpose), and the
-            // window is only destroyed after that. So the window stood there for a second or two after the click, longer the
-            // longer it had been open, because the index then has more to write (issue 3699, since 1.3.0; the cause was pointed
-            // out in pull request 3892). Hidden here, after the session was saved from it. Measured with a quit made to wait
-            // 1.5 s: the window was gone after 1510 ms without this and after 6 ms with it.
-            if let Some(h) = Self::hwnd(window) {
-                rf_win::window::hide(h);
-            }
             true
         });
         let prefs = cx.global::<crate::settings::Settings>().clone();
@@ -2696,6 +2786,7 @@ impl Workspace {
             glass_dark: None,
             glass_failed: false,
             glass_shown: false,
+            glass_cloaked: false,
             glass_capture: rf_win::glass::CaptureMode::Off,
             glass_gen: 0,
             sidebar_lens: false,
@@ -2887,7 +2978,12 @@ impl Workspace {
         self.sidebar_rail = cx.global::<crate::settings::Settings>().picker_sidebar_rail;
         // closing the window (X, Alt+F4) cancels; it is not the user's session
         let ws = cx.entity().downgrade();
+        // A second registration replaces the one from `Workspace::new` (GPUI keeps one should-close callback per window),
+        // so this one carries the hide too: an Open / Save dialog closed with X or Alt+F4 went through here only, and stood
+        // on screen while the answer was written and the preview host released (issue 3699).
         window.on_window_should_close(cx, move |window, cx| {
+            note_close_asked();
+            Self::hide_window(window);
             if let Some(ws) = ws.upgrade() {
                 ws.update(cx, |ws, _| crate::picker::answer_cancel(ws));
             }
@@ -3733,6 +3829,9 @@ impl Workspace {
                 }
                 return;
             }
+            // `remove_window` below does not go through `on_window_should_close`, so hide here: closing the last tab of
+            // the last window must vanish at once, before the save and the indexer's shutdown (issue 3699).
+            Self::hide_window(window);
             self.save_session(window, cx);
             Self::release_preview_host(window);
             window.remove_window();
@@ -4260,12 +4359,15 @@ impl Workspace {
         }
         let target = self.active_tab().read(cx).preview_target().map(|(p, e)| (p, e.size));
         match (open, target) {
-            (true, _) => return self.close_direct_look(cx),
-            (false, Some((path, size))) => {
+            (true, None) => return self.close_direct_look(cx),
+            (_, Some((path, size))) => {
                 *LOOK_FOLLOWED.lock().unwrap() = Some(path.clone());
-                // an item inside an archive is extracted first
+                // an item inside an archive is extracted first; DirectLook decides whether to
+                // close a visible preview or raise one buried behind this window / minimized (issue 4764)
                 crate::archive_view::look_send(path, size, false);
-                crate::folder_view::QUICK_LOOK_OPEN.store(true, Ordering::Relaxed);
+                if !open {
+                    crate::folder_view::QUICK_LOOK_OPEN.store(true, Ordering::Relaxed);
+                }
             }
             (false, None) => {}
         }
@@ -4912,6 +5014,15 @@ impl Workspace {
         if let Some(owner) = Self::hwnd(window) {
             // (without waiting for the shell thread: it may be the one that is busy, see `detach_from`)
             rf_win::preview_host::detach_from(owner);
+        }
+    }
+
+    /// Takes a closing window off the screen before anything slow runs (issue 3699): the native
+    /// frame stays alive until the caller destroys it, so a synchronous save or the indexer's
+    /// shutdown never leaves the window standing as if the click had not been taken.
+    pub(crate) fn hide_window(window: &Window) {
+        if let Some(h) = Self::hwnd(window) {
+            rf_win::window::hide(h);
         }
     }
 
@@ -5564,10 +5675,11 @@ impl Workspace {
                                 })
                                 .child(Icon::new(L::SquareTerminal).size(px(12.)))
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_click(cx.listener(move |_this, _, _, cx| {
+                                .on_click(cx.listener(move |_this, ev: &ClickEvent, _, cx| {
                                     let dir = dir.clone();
-                                    // (inalterm when it is the terminal chosen, as the menu's row; a Discord report, 2026-12-19)
-                                    crate::ctx_menu::open_terminal(dir);
+                                    // (inalterm when it is the terminal chosen, as the menu's row; a Discord report, 2026-12-19;
+                                    // Ctrl+Shift+click as administrator, issue 4619)
+                                    crate::ctx_menu::open_terminal_on_click(dir, &ev.modifiers());
                                 })),
                         )
                     })
@@ -5867,6 +5979,15 @@ impl Workspace {
             )
     }
 
+    /// How wide the column of tabs stood in this window's last frame (issue 1790), or `None` when its tabs are on the strip at the
+    /// top: a tab dragged from another window snaps in where this window's tabs are (`show_tab_drag_popup`).
+    fn tab_column_w(&self, cx: &App) -> Option<f32> {
+        self.tabs_vertical.then(|| {
+            let s = cx.global::<crate::settings::Settings>();
+            vertical_tabs_layout(s.vertical_tabs_width, s.vertical_tabs_collapsed, self.viewport_w).0
+        })
+    }
+
     /// The tabs in a column down the left of the window (issue 1790, "vertical tabs"), as browsers' vertical tabs: a header with
     /// the tab search and the collapse button, the "+" that opens a tab, then the tabs, each a row of the column's width. Its
     /// edge is dragged to widen it; collapsed, it is a narrow strip of icons.
@@ -6142,10 +6263,11 @@ impl Workspace {
                         })
                         .child(Icon::new(L::SquareTerminal).size(px(12.)))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |_this, _, _, cx| {
+                        .on_click(cx.listener(move |_this, ev: &ClickEvent, _, cx| {
                             let dir = dir.clone();
-                            // (inalterm when it is the terminal chosen, as the menu's row; a Discord report, 2026-12-19)
-                            crate::ctx_menu::open_terminal(dir);
+                            // (inalterm when it is the terminal chosen, as the menu's row; a Discord report, 2026-12-19;
+                            // Ctrl+Shift+click as administrator, issue 4619)
+                            crate::ctx_menu::open_terminal_on_click(dir, &ev.modifiers());
                         })),
                 )
             })
@@ -6956,6 +7078,7 @@ impl Workspace {
                 cx.spawn(async move |_, _| rf_win::dock::panel::hide(hwnd)).detach();
             }
             if self.tabs.len() <= 1 {
+                Self::hide_window(window);
                 self.save_session(window, cx);
                 Self::release_preview_host(window);
                 window.remove_window();
@@ -6997,6 +7120,8 @@ impl Workspace {
                         if this.tabs.len() <= 1 {
                             // the window's only tab went into another window: this one closes, whatever "When the last tab is closed" says
                             // (set to Home it stayed open on Home, issue 1294)
+                            // `remove_window` below does not go through `on_window_should_close`, so hide here (issue 3699).
+                            Self::hide_window(window);
                             this.save_session(window, cx);
                             Self::release_preview_host(window);
                             window.remove_window();
@@ -7230,7 +7355,10 @@ impl Workspace {
             .items_center()
             .when(explorer_look, |d| d.rounded(theme::RADIUS))
             .when(!explorer_look, |d| d.rounded_full())
-            .bg(if cx.global::<crate::settings::Settings>().accent_address_bar { theme::wash(p.content_bg, p.accent, theme::accent_wash_amount(p)) } else { p.content_bg })
+            .bg({
+                let base = p.address_bar_fill();
+                if cx.global::<crate::settings::Settings>().accent_address_bar { theme::wash(base, p.accent, theme::accent_wash_amount(p)) } else { base }
+            })
             .border_1()
             .border_color(if focused { p.accent } else { p.border })
             .relative()
@@ -7582,7 +7710,15 @@ impl Workspace {
                     cmd("cb-edit", L::FilePen, "Metin düzenleyicide düzenle  (F4)", has_sel, look("edit"), cx, |_, w, cx| w.dispatch_action(Box::new(EditFiles), cx)).into_any_element()
                 }),
                 "terminal" => extra("terminal").then(|| {
-                    cmd("cb-terminal", L::SquareTerminal, "Terminalde aç  (Ctrl+Shift+`)", in_folder, look("terminal"), cx, |_, w, cx| w.dispatch_action(Box::new(OpenTerminal), cx)).into_any_element()
+                    // (Ctrl+Shift+click: as administrator, as in Explorer, issue 4619)
+                    cmd("cb-terminal", L::SquareTerminal, "Terminalde aç  (Ctrl+Shift+`)", in_folder, look("terminal"), cx, |_, w, cx| {
+                        if crate::ctx_menu::wants_admin_terminal(&w.modifiers()) {
+                            w.dispatch_action(Box::new(OpenTerminalAdmin), cx)
+                        } else {
+                            w.dispatch_action(Box::new(OpenTerminal), cx)
+                        }
+                    })
+                    .into_any_element()
                 }),
                 // (off unless asked for: a discussion of 2026-11-30)
                 "terminaladmin" => extra("terminaladmin").then(|| {
@@ -7757,7 +7893,8 @@ impl Workspace {
             })
             .child(div().flex_1())
             .children(moved_right)
-            .when(has_groups, |d| {
+            // (it can be hidden like the other buttons: in the Photos layout every list is in groups, issue 4637)
+            .when(has_groups && on("groups"), |d| {
                 let tip = if all_folded { t!("Tüm grupları genişlet") } else { t!("Tüm grupları daralt") };
                 d.child(
                     div()
@@ -8108,7 +8245,8 @@ impl Workspace {
                     .child(crate::rtl::display_text(&label))
                     .when_some(target.path().map(Path::to_path_buf), |d, dir| {
                         let (cue_dir, accent) = (dir.clone(), p.accent);
-                        d.drag_over::<ExternalPaths>(move |s, _, _, cx| s.bg(crate::spring_load::cue(&cue_dir, drop_bg, accent, cx)))
+                        let slot = crate::spring_load::Slot::Crumb(cx.entity().entity_id(), i);
+                        d.drag_over::<ExternalPaths>(move |s, _, _, cx| s.bg(crate::spring_load::cue(slot, &cue_dir, drop_bg, accent, cx)))
                             .on_drag_move::<ExternalPaths>(crate::folder_view::drop_effect_over(dir.clone()))
                             // files held over a folder of the path open it, as a click does (#1728); the one shown is open already
                             .when(target != *loc, |d| {
@@ -8118,7 +8256,7 @@ impl Workspace {
                                     let open = move |window: &mut Window, cx: &mut App| {
                                         let _ = ws.update(cx, |ws, cx| ws.go_by_crumb(to.clone(), window, cx));
                                     };
-                                    crate::spring_load::hover(&spring_dir, ev, ev.bounds.contains(&ev.event.position), window, cx, &open);
+                                    crate::spring_load::hover(slot, &spring_dir, ev, ev.bounds.contains(&ev.event.position), window, cx, &open);
                                 })
                             })
                             .on_drop(move |paths: &ExternalPaths, _, cx| drop_files(paths, dir.clone(), cx))
@@ -8656,9 +8794,10 @@ impl Workspace {
                 let row = dir.clone();
                 let cue_dir = dir.clone();
                 let spring_dir = dir.clone();
+                let slot = crate::spring_load::Slot::Sidebar(cx.entity().entity_id(), kb_ix);
                 let is_open = self.active_tab().read(cx).location().path().is_some_and(|cur| crate::spring_load::same_path(cur, &dir));
                 // (at a pin's edge the row is not the drop's target: no highlight, the line says where the pin goes)
-                d.drag_over::<ExternalPaths>(move |s, _, _, cx| if insert_here.is_some() { s } else { s.bg(crate::spring_load::cue(&cue_dir, drop_bg, drop_border, cx)).border_1().border_color(drop_border) })
+                d.drag_over::<ExternalPaths>(move |s, _, _, cx| if insert_here.is_some() { s } else { s.bg(crate::spring_load::cue(slot, &cue_dir, drop_bg, drop_border, cx)).border_1().border_color(drop_border) })
                     .on_drag_move::<ExternalPaths>(crate::folder_view::drop_effect_over(dir.clone()))
                     // files held over a place (a pinned folder, a drive, a folder of the list of places) open it in the tab in front
                     .on_drag_move::<ExternalPaths>({
@@ -8671,7 +8810,7 @@ impl Workspace {
                                 }
                             };
                             let inside = ev.bounds.contains(&ev.event.position) && !is_open && insert_here.is_none();
-                            crate::spring_load::hover(&spring_dir, ev, inside, window, cx, &open);
+                            crate::spring_load::hover(slot, &spring_dir, ev, inside, window, cx, &open);
                         }
                     })
                     .when(pin_row, |d| {
@@ -8786,6 +8925,9 @@ impl Workspace {
         // Accessibility › Visual effects); otherwise the thin one that shows while scrolling, as Explorer's own and our list's (issue
         // 419: it stood there wide whatever that setting said). Not on the rail, which keeps no room for it.
         let classic_bar = explorer_look && !rail && sidebar_scrollable && rf_win::scrollbars::always_shown();
+        // the room at the right is the wide scrollbar's track: the thin one is drawn over the rows and needs none, and with room kept
+        // for it anyway the rows, their highlight and the drives' bars stopped 20 px short of the sidebar's edge (issue 4608)
+        let bar_room = if classic_bar { SIDEBAR_BAR_ROOM } else { 0. };
         let header = |t: &'static str| {
             if rail {
                 let d = div().mx_2().my(px(if extra_compact { 4. } else { 8. })).h(px(1.));
@@ -8824,7 +8966,7 @@ impl Workspace {
             .track_scroll(&sidebar_scroll)
             // (the rail keeps no room for the scrollbar: on a strip 56 px wide those 20 px and the 8 on the right put the icons, the
             // drives' letters and the dividers off its middle, as in the Open / Save dialog, which starts on the rail)
-            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr_2().py_2().scrollbar_width(px(SIDEBAR_BAR_ROOM)))
+            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr_2().py_2().scrollbar_width(px(bar_room)))
             .when(explorer_look && rail, |d| d.px(px(2.)).py_2())
             .when(!explorer_look, |d| d.px_2().py_1())
             .on_drag_move::<ExternalPaths>(cx.listener(|this, ev: &DragMoveEvent<ExternalPaths>, _, cx| {
@@ -9534,7 +9676,7 @@ impl Workspace {
                 d.child(div().when(!explorer_look, |d| d.mx_2()).h(px(1.)).when(explorer_look, |d| d.flex_shrink_0()).bg(p.divider))
                     .child(
                         v_flex()
-                            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr(px(8. + SIDEBAR_BAR_ROOM)))
+                            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr(px(8. + bar_room)))
                             .when(explorer_look && rail, |d| d.px(px(2.)))
                             .when(!explorer_look, |d| d.px_2())
                             .py_1()
@@ -9548,7 +9690,7 @@ impl Workspace {
                     // the left, it stood 6 px right of them and ran past their right edge; on the rail, 2 px a side like the list there)
                     .child(
                         div()
-                            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr(px(8. + SIDEBAR_BAR_ROOM)))
+                            .when(explorer_look && !rail, |d| d.pl(px(2.)).pr(px(8. + bar_room)))
                             .when(explorer_look && rail, |d| d.px(px(2.)))
                             .when(!explorer_look, |d| d.px_2())
                             .py_1()
@@ -11039,6 +11181,12 @@ fn expand_env(s: &str) -> String {
     rf_core::addrcmd::root_on_home_drive(&out, &home_drive)
 }
 
+/// The longest a window that opens with the glass waits cloaked for its first glass frame before it comes up with Mica.
+const GLASS_REVEAL_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// How long after the glass is put on a window its first frame is looked for often.
+const GLASS_FIRST_FRAME: std::time::Duration = std::time::Duration::from_millis(300);
+
 impl Workspace {
     /// Gives this window the glass (the window is already set transparent). A failure to even start is treated like a failure later:
     /// the window goes to Mica and the settings page says why.
@@ -11064,10 +11212,17 @@ impl Workspace {
         // The engine reports from its own thread, so ask it: every 50 ms until it has drawn (then the window turns see-through), and
         // after that every 500 ms, so a glass that is lost later (a removed graphics device) is noticed within half a second.
         let generation = self.glass_gen;
+        let started = std::time::Instant::now();
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                let Ok(shown) = this.update_in(cx, |ws, _, _| ws.glass_shown) else { break };
-                let ms = if shown { 500 } else { 50 };
+                let Ok((shown, cloaked)) = this.update_in(cx, |ws, _, _| (ws.glass_shown, ws.glass_cloaked)) else { break };
+                if cloaked && started.elapsed() >= GLASS_REVEAL_WAIT {
+                    // no glass in time: the window comes up with its Mica, as it did before
+                    let _ = this.update_in(cx, |ws, window, _| ws.reveal_after_glass(window));
+                }
+                // (a quick look while the first frame is expected: 50 ms between looks left the window without its glass ~25 ms more,
+                // measured 70 ms against 46 ms from the window's showing to its glass)
+                let ms = if shown { 500 } else if started.elapsed() < GLASS_FIRST_FRAME { 8 } else { 50 };
                 cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
                 let Ok(go_on) = this.update_in(cx, |ws, window, cx| ws.check_glass(generation, window, cx)) else { break };
                 if !go_on {
@@ -11089,7 +11244,10 @@ impl Workspace {
                 false
             }
             // taken off from elsewhere
-            rf_win::glass::GlassState::Off => false,
+            rf_win::glass::GlassState::Off => {
+                self.reveal_after_glass(window);
+                false
+            }
             rf_win::glass::GlassState::Running => {
                 if !self.glass_shown {
                     // the glass is on the window: now the scene may be see-through
@@ -11098,6 +11256,7 @@ impl Workspace {
                     crate::glass::set_shown(self.glass_hwnd, true); // the palette thins its washes over the glass
                     window.set_background_appearance(WindowBackgroundAppearance::Transparent);
                     cx.notify();
+                    self.reveal_after_glass(window);
                 }
                 let mode = rf_win::glass::capture_mode();
                 if mode != self.glass_capture {
@@ -11111,10 +11270,24 @@ impl Workspace {
         }
     }
 
+    /// Puts a window that waited cloaked for its glass on the screen (once).
+    fn reveal_after_glass(&mut self, window: &mut Window) {
+        if std::mem::take(&mut self.glass_cloaked) {
+            let hwnd = crate::look::window::hwnd_of(window);
+            rf_win::glass::set_opening(hwnd, false);
+            rf_win::window::set_cloaked(hwnd, false);
+            crate::start_mark(if self.glass_shown { "revealed with the glass" } else { "revealed without the glass" });
+        }
+    }
+
     /// The glass is not kept: the engine lets go of the window, the settings page gets the reason and the next render puts Mica on. The
     /// saved setting stays; choosing it again (or another one and back) tries again.
     fn give_up_glass(&mut self, why: String, cx: &mut Context<Self>) {
         log::warn!("glass: giving up on this window, Mica is used: {why}");
+        if std::mem::take(&mut self.glass_cloaked) && self.glass_hwnd != 0 {
+            rf_win::glass::set_opening(self.glass_hwnd, false);
+            rf_win::window::set_cloaked(self.glass_hwnd, false);
+        }
         if self.glass_hwnd != 0 {
             rf_win::glass::detach(self.glass_hwnd);
             crate::glass::set_shown(self.glass_hwnd, false);
@@ -11130,6 +11303,7 @@ impl Workspace {
 
     /// Takes the glass off (the backdrop changed). Safe to call without glass.
     fn stop_glass(&mut self, window: &mut Window) {
+        self.reveal_after_glass(window);
         self.glass_gen = self.glass_gen.wrapping_add(1);
         if self.glass_hwnd != 0 {
             rf_win::glass::detach(self.glass_hwnd);
@@ -11148,6 +11322,7 @@ impl Drop for Workspace {
     fn drop(&mut self) {
         // the window closed
         if self.glass_hwnd != 0 {
+            rf_win::glass::set_opening(self.glass_hwnd, false);
             rf_win::glass::detach(self.glass_hwnd);
             crate::glass::set_shown(self.glass_hwnd, false);
             crate::glass::forget_window(self.glass_hwnd); // the engine drops the lenses with the glass
@@ -11222,7 +11397,7 @@ impl Render for Workspace {
         // where a running operation's progress is shown; a strip brings the status bar up on Home and Settings too
         let surface = crate::transfer_view::surface(cx.global::<crate::settings::Settings>().transfer_progress, show_statusbar, self.picker.is_some());
         let strip_due = surface == crate::transfer_view::Surface::Strip && crate::transfer_view::strip_due(&self.ops, cx);
-        let show_statusbar = show_statusbar && (strip_due || !matches!(self.active_tab().read(cx).location(), Location::Home | Location::Settings));
+        let show_statusbar = show_statusbar && (strip_due || !matches!(self.active_tab().read(cx).location(), Location::Home | Location::Settings | Location::WhatsNew));
         use crate::settings::BackdropPref;
         // RUSTYFILES_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
         if self.backdrop_pref_seen != Some(backdrop) {
@@ -11240,6 +11415,7 @@ impl Render for Workspace {
         let black = crate::settings::theme_override() == crate::settings::ThemePref::Black;
         let backdrop = if picker_matte || black { BackdropPref::Solid } else { backdrop };
         if self.applied_backdrop != Some(backdrop) {
+            let first_backdrop = self.applied_backdrop.is_none();
             let was_glass = self.applied_backdrop == Some(BackdropPref::Glass);
             self.applied_backdrop = Some(backdrop);
             if was_glass {
@@ -11255,11 +11431,24 @@ impl Render for Workspace {
                 BackdropPref::Solid => WindowBackgroundAppearance::MicaBackdrop,
                 // The glass is a second DirectComposition target behind the scene, so the scene must become see-through, but only once the
                 // engine has drawn (`check_glass` does that): until then, and for good if the engine gives up, the window has Mica.
+                // (Not Windows' own blur in the meantime: a window opening with it showed black until the blur came, worse than Mica.
+                // Nor off the screen: the engine draws for no window that is cloaked.)
                 BackdropPref::Glass => WindowBackgroundAppearance::MicaBackdrop,
             }));
             // (a main window keeps the system's corners whatever the material: Acrylic asks for a popup's small ones, issue 385)
             rf_win::window::set_system_corners(crate::look::window::hwnd_of(window));
             if backdrop == BackdropPref::Glass {
+                // A window that opens with the glass stays off the screen (cloaked by itself) until the glass has drawn, at most
+                // `GLASS_REVEAL_WAIT`: it came up with its solid fill and turned to glass about 50-70 ms later, seen as a black flash.
+                // The engine is told its own cloak does not hide it (`set_opening`), or it would never draw for it.
+                if first_backdrop {
+                    let hwnd = crate::look::window::hwnd_of(window);
+                    if hwnd != 0 {
+                        rf_win::glass::set_opening(hwnd, true);
+                        rf_win::window::set_cloaked(hwnd, true);
+                        self.glass_cloaked = true;
+                    }
+                }
                 self.start_glass(p.dark, window, cx);
             }
         }
@@ -13597,6 +13786,41 @@ mod picker_single_pane_tests {
     }
 
     #[test]
+    fn a_tab_snaps_into_a_column_of_tabs_where_the_pointer_is_along_it() {
+        use super::{VTAB_ROW_H, tab_column_snap_hit, vtab_snap_slot};
+
+        let r = [100, 50, 900, 650];
+        // Entering: anywhere down a 200 px column; not right of it, and not the top band, which has no tabs in such a window.
+        assert!(tab_column_snap_hit((150, 600), r, 1.0, 200.0, false));
+        assert!(!tab_column_snap_hit((310, 100), r, 1.0, 200.0, false));
+        assert!(!tab_column_snap_hit((600, 60), r, 1.0, 200.0, false));
+        // Already snapped: kept 10 px into the file list, torn out at 30 px.
+        assert!(tab_column_snap_hit((310, 100), r, 1.0, 200.0, true));
+        assert!(!tab_column_snap_hit((330, 100), r, 1.0, 200.0, true));
+        // At 150 % the column is 300 device px wide.
+        assert!(tab_column_snap_hit((390, 100), r, 1.5, 200.0, false));
+
+        // A 40 px header and the "+" row (32 and a 4 px margin): the first row's middle is at 92, the next ones 36 px apart.
+        let mid = |i: f32| 40.0 + VTAB_ROW_H + 4.0 + i * (VTAB_ROW_H + 4.0) + VTAB_ROW_H / 2.0;
+        assert_eq!(vtab_snap_slot(80.0, 40.0, 4, None, 0, 0.0), 0);
+        assert_eq!(vtab_snap_slot(mid(1.0) + 1.0, 40.0, 4, None, 0, 0.0), 2);
+        assert_eq!(vtab_snap_slot(600.0, 40.0, 4, None, 0, 0.0), 4);
+        // Two pinned tabs: never before them, and the line after them moves the other rows 13 px down.
+        assert_eq!(vtab_snap_slot(80.0, 40.0, 4, None, 2, 0.0), 2);
+        assert_eq!(vtab_snap_slot(mid(2.0) + 12.0, 40.0, 4, None, 2, 0.0), 2);
+        assert_eq!(vtab_snap_slot(mid(2.0) + 14.0, 40.0, 4, None, 2, 0.0), 3);
+        // The list scrolled one row down: the same height is one row further.
+        assert_eq!(vtab_snap_slot(mid(1.0) + 1.0, 40.0, 4, None, 0, -36.0), 3);
+        // Snapped in at 1: it swaps only once the pointer passes a neighbour's middle, and never above the pinned tabs.
+        assert_eq!(vtab_snap_slot(mid(2.0) - 1.0, 40.0, 5, Some(1), 0, 0.0), 1);
+        assert_eq!(vtab_snap_slot(mid(2.0) + 1.0, 40.0, 5, Some(1), 0, 0.0), 2);
+        assert_eq!(vtab_snap_slot(mid(0.0) - 1.0, 40.0, 5, Some(1), 0, 0.0), 0);
+        assert_eq!(vtab_snap_slot(80.0, 40.0, 5, Some(2), 2, 0.0), 2);
+        // A window with no tabs yet takes it first.
+        assert_eq!(vtab_snap_slot(80.0, 40.0, 0, None, 0, 0.0), 0);
+    }
+
+    #[test]
     fn toggle_single_click_switches_between_never_and_always() {
         use crate::settings::ClickPref;
         assert_eq!(super::next_click_pref(ClickPref::Never), ClickPref::Always);
@@ -13626,7 +13850,7 @@ mod picker_single_pane_tests {
         assert!(super::should_reuse_tab(&folder, true));
         assert!(!super::should_reuse_tab(&Location::Home, false));
         assert!(!super::should_reuse_tab(&Location::Home, true));
-        for page in [Location::Settings, Location::RecycleBin, Location::Downloads] {
+        for page in [Location::Settings, Location::RecycleBin, Location::Downloads, Location::WhatsNew] {
             assert!(super::should_reuse_tab(&page, false));
             assert!(super::should_reuse_tab(&page, true));
         }

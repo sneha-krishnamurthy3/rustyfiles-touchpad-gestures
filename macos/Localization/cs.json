@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Co se otevře při spuštění, spuštění při přihlášení, běh na pozadí",
 "Which app opens which file": "Která aplikace otevře který soubor",
 "git could not be started": "git se nepodařilo spustit",
-"macOS integration": "Integrace s macOS"
+"macOS integration": "Integrace s macOS",
+"Open disk images as Finder does": "Otevírat obrazy disků jako Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Soubor .dmg se otevře ve vlastním okně Finderu s pozadím a rozvržením (třeba instalátor aplikace). Vypnuto: disk se otevře tady jako složka.",
+"Searching…": "Hledání…",
+"Nothing found": "Nic nenalezeno",
+"Services": "Služby",
+"No files or folders found": "Nenalezeny žádné soubory ani složky",
+"Search files and folders": "Hledat soubory a složky",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Vyhledávací pole nad aplikací, která je právě vpředu: najde soubory a složky podle názvu. Return položku otevře, ⌘Return ji ukáže v její složce.",
+"Shortcut that opens HyperSearch": "Zkratka, která otevře HyperSearch",
+"It works from any app while rustyfiles is running.": "Funguje z jakékoli aplikace, dokud běží rustyfiles.",
+"git config failed": "git config selhal",
+"git config gave an incomplete answer": "git config dal neúplnou odpověď",
+"A filter in the repository's settings cannot be switched off safely: %@": "Filtr v nastavení repozitáře nelze bezpečně vypnout: %@"
 }

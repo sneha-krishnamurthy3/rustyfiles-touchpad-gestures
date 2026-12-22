@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "آنچه هنگام شروع باز می‌شود، اجرا هنگام ورود، اجرا در پس‌زمینه",
 "Which app opens which file": "کدام برنامه کدام فایل را باز می‌کند",
 "git could not be started": "git شروع نشد",
-"macOS integration": "یکپارچگی با macOS"
+"macOS integration": "یکپارچگی با macOS",
+"Open disk images as Finder does": "باز کردن ایمیج‌های دیسک مانند Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "یک ‎.dmg در پنجرهٔ Finder خودش، با پس‌زمینه و چیدمانش باز می‌شود (مثلاً نصب‌کنندهٔ یک برنامه). خاموش: دیسک اینجا مانند یک پوشه باز می‌شود.",
+"Searching…": "در حال جستجو…",
+"Nothing found": "چیزی پیدا نشد",
+"Services": "سرویس‌ها",
+"No files or folders found": "هیچ پرونده یا پوشه‌ای پیدا نشد",
+"Search files and folders": "جستجوی پرونده‌ها و پوشه‌ها",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "یک کادر جستجو روی هر برنامه‌ای که جلوست: پرونده‌ها و پوشه‌ها را بر اساس نام پیدا می‌کند. Return مورد را باز می‌کند و ⌘Return آن را در پوشه‌اش نشان می‌دهد.",
+"Shortcut that opens HyperSearch": "میان‌بری که HyperSearch را باز می‌کند",
+"It works from any app while rustyfiles is running.": "تا وقتی rustyfiles در حال اجراست، از هر برنامه‌ای کار می‌کند.",
+"git config failed": "git config ناموفق بود",
+"git config gave an incomplete answer": "git config پاسخ ناقصی داد",
+"A filter in the repository's settings cannot be switched off safely: %@": "یک فیلتر در تنظیمات مخزن را نمی‌توان با اطمینان خاموش کرد: %@"
 }

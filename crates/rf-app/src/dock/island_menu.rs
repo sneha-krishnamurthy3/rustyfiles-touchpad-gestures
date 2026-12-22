@@ -746,12 +746,12 @@ impl MenuView {
             }
             Row::ImeSwitch(i) => {
                 if let Some(tool) = self.ime.as_ref().and_then(|ime| ime.tools.get(usize::from(i))).cloned() {
-                    // (COM on a thread of its own: on a worker)
-                    cx.background_executor()
-                        .spawn(async move {
-                            rf_win::inputlang::activate_tool(&tool);
-                        })
-                        .detach();
+                    // Wait until the menu finishes closing so the user's app window is back in front (#3481).
+                    cx.spawn(async move |_, cx| {
+                        cx.background_executor().timer(Duration::from_millis(u64::from(geo::ANIM_MS) + 60)).await;
+                        cx.background_executor().spawn(async move { rf_win::inputlang::activate_tool(&tool); }).await;
+                    })
+                    .detach();
                 }
             }
             Row::ImeSettings(i) => {

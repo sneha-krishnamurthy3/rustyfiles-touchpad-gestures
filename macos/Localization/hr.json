@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Što se otvara pri pokretanju, otvaranje pri prijavi, rad u pozadini",
 "Which app opens which file": "Koja aplikacija otvara koju datoteku",
 "git could not be started": "git se nije mogao pokrenuti",
-"macOS integration": "Integracija s macOS-om"
+"macOS integration": "Integracija s macOS-om",
+"Open disk images as Finder does": "Otvaraj slike diska kao Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg se otvara u vlastitom prozoru Findera, sa svojom pozadinom i rasporedom (npr. instalacijski program aplikacije). Isključeno: disk se otvara ovdje kao mapa.",
+"Searching…": "Pretraživanje…",
+"Nothing found": "Ništa nije pronađeno",
+"Services": "Usluge",
+"No files or folders found": "Nisu pronađene datoteke ni mape",
+"Search files and folders": "Pretraži datoteke i mape",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Polje za pretraživanje iznad aplikacije koja je u prvom planu: pronalazi datoteke i mape po nazivu. Return otvara stavku, ⌘Return je prikazuje u njezinoj mapi.",
+"Shortcut that opens HyperSearch": "Prečac koji otvara HyperSearch",
+"It works from any app while rustyfiles is running.": "Radi iz bilo koje aplikacije dok je rustyfiles pokrenut.",
+"git config failed": "git config nije uspio",
+"git config gave an incomplete answer": "git config dao je nepotpun odgovor",
+"A filter in the repository's settings cannot be switched off safely: %@": "Filtar u postavkama repozitorija ne može se sigurno isključiti: %@"
 }

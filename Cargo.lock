@@ -3026,7 +3026,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3132,7 +3132,7 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "1.0.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "core-text",
@@ -3585,7 +3585,7 @@ dependencies = [
 [[package]]
 name = "gpui-macros"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -3609,7 +3609,7 @@ dependencies = [
 [[package]]
 name = "gpui_derive_refineable"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3619,7 +3619,7 @@ dependencies = [
 [[package]]
 name = "gpui_http_client"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "bytes",
@@ -3635,7 +3635,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -3650,7 +3650,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "async-task",
@@ -3682,7 +3682,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_ios"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -3704,7 +3704,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_linux"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -3746,7 +3746,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_macos"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3786,7 +3786,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_web"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -3816,7 +3816,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -3848,7 +3848,7 @@ dependencies = [
 [[package]]
 name = "gpui_refineable"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "gpui_derive_refineable",
 ]
@@ -3856,7 +3856,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "etagere",
@@ -3872,7 +3872,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_metal"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -3894,7 +3894,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3921,7 +3921,7 @@ dependencies = [
 [[package]]
 name = "gpui_scheduler"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "async-task",
  "backtrace",
@@ -3936,7 +3936,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "schemars",
  "serde",
@@ -3946,7 +3946,7 @@ dependencies = [
 [[package]]
 name = "gpui_sum_tree"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "heapless 0.9.4",
  "rayon",
@@ -3955,7 +3955,7 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"
 dependencies = [
  "anyhow",
  "log",
@@ -3965,7 +3965,7 @@ dependencies = [
 
 [[package]]
 name = "gpustress"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "windows",
 ]
@@ -7690,7 +7690,7 @@ dependencies = [
 
 [[package]]
 name = "rf-app"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7719,6 +7719,7 @@ dependencies = [
  "rf-linux",
  "rf-nearby",
  "rf-player",
+ "rf-settings",
  "rf-win",
  "rustdecoder",
  "serde",
@@ -7738,7 +7739,7 @@ dependencies = [
 
 [[package]]
 name = "rf-archive"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "bzip2",
@@ -7762,7 +7763,7 @@ dependencies = [
 
 [[package]]
 name = "rf-convert"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "calamine",
@@ -7788,7 +7789,7 @@ dependencies = [
 
 [[package]]
 name = "rf-core"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "chardetng",
@@ -7807,7 +7808,7 @@ dependencies = [
 
 [[package]]
 name = "rf-dialog"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "embed-resource",
  "serde",
@@ -7818,7 +7819,7 @@ dependencies = [
 
 [[package]]
 name = "rf-elevate"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "embed-resource",
  "rayon",
@@ -7827,7 +7828,7 @@ dependencies = [
 
 [[package]]
 name = "rf-glass"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "crossbeam-channel",
  "log",
@@ -7838,7 +7839,7 @@ dependencies = [
 
 [[package]]
 name = "rf-i18n"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "flate2",
  "log",
@@ -7851,7 +7852,7 @@ dependencies = [
 
 [[package]]
 name = "rf-jxl"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "image",
  "jxl-image-rs-integration",
@@ -7861,7 +7862,7 @@ dependencies = [
 
 [[package]]
 name = "rf-launcher"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -7871,7 +7872,7 @@ dependencies = [
 
 [[package]]
 name = "rf-linux"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7900,7 +7901,7 @@ dependencies = [
 
 [[package]]
 name = "rf-nearby"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7920,7 +7921,7 @@ dependencies = [
 
 [[package]]
 name = "rf-player"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "fast_image_resize",
@@ -7936,8 +7937,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rf-settings"
+version = "1.3.3-beta.1"
+dependencies = [
+ "dirs 6.0.0",
+ "gpui-kit",
+ "log",
+ "parking_lot 0.12.5",
+ "rf-core",
+ "rf-i18n",
+ "rf-linux",
+ "rf-win",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+ "windows",
+]
+
+[[package]]
 name = "rf-shellguard"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "embed-resource",
  "windows",
@@ -7945,11 +7963,11 @@ dependencies = [
 
 [[package]]
 name = "rf-startup"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 
 [[package]]
 name = "rf-win"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8304,7 +8322,7 @@ dependencies = [
 
 [[package]]
 name = "rustdecoder"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -12017,4 +12035,4 @@ dependencies = [
 [[patch.unused]]
 name = "gpui_bench_metrics"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=937c0f737c778347314afe56966b0205e812ebfe#937c0f737c778347314afe56966b0205e812ebfe"
+source = "git+https://github.com/gelenmedya/rf-gpui?rev=95d23998b9da22d534b9f6d49574acea7cf2dfb6#95d23998b9da22d534b9f6d49574acea7cf2dfb6"

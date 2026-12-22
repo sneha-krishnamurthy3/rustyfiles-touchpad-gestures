@@ -187,6 +187,8 @@ pub struct KeyService<F: KeyFeed> {
     panels: (bool, bool),
     /// Ctrl+Shift+Esc is wanted (see `set_task_manager`).
     task_manager: bool,
+    /// Alt+` is left to the program in front (see `set_grave_left`).
+    grave_left: bool,
     mask_failures_logged: u32,
     /// Consecutive beats at which the chord was held and the keyboard said Alt was up.
     chord_strikes: u8,
@@ -228,6 +230,7 @@ impl<F: KeyFeed> KeyService<F> {
             search: false,
             panels: (false, false),
             task_manager: false,
+            grave_left: false,
             mask_failures_logged: 0,
             chord_strikes: 0,
             unanswered_strikes: 0,
@@ -285,6 +288,7 @@ impl<F: KeyFeed> KeyService<F> {
             shared.set_search(self.search);
             shared.set_panels(self.panels.0, self.panels.1);
             shared.set_task_manager(self.task_manager);
+            shared.set_grave_left(self.grave_left);
             let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
             let dispatcher = spawn_dispatcher(shared.clone(), stop.clone(), self.deliver.clone());
             // (the first beat, so that the hook does not start out failing open for a quarter of a second)
@@ -341,6 +345,15 @@ impl<F: KeyFeed> KeyService<F> {
         self.task_manager = on;
         if let Some(r) = &self.running {
             r.shared.set_task_manager(on);
+        }
+    }
+
+    /// Alt+` is left to the program in front (true) instead of opening the switcher with the front app's windows. Kept across a
+    /// restart of the hook, like the other switches.
+    pub fn set_grave_left(&mut self, on: bool) {
+        self.grave_left = on;
+        if let Some(r) = &self.running {
+            r.shared.set_grave_left(on);
         }
     }
 

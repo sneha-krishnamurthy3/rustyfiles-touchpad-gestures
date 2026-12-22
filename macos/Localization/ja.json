@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "起動時に開くもの、ログイン時の起動、バックグラウンドでの実行",
 "Which app opens which file": "どのアプリでどのファイルを開くか",
 "git could not be started": "gitを起動できませんでした",
-"macOS integration": "macOS連携"
+"macOS integration": "macOS連携",
+"Open disk images as Finder does": "ディスクイメージを Finder と同じように開く",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": ".dmg を背景とレイアウト付きの専用 Finder ウインドウで開きます（アプリのインストーラなど）。オフ：ディスクはここでフォルダのように開きます。",
+"Searching…": "検索中…",
+"Nothing found": "見つかりませんでした",
+"Services": "サービス",
+"No files or folders found": "ファイルもフォルダも見つかりません",
+"Search files and folders": "ファイルとフォルダを検索",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "手前にあるどのアプリの上にも開く検索フィールド：名前でファイルやフォルダを探します。Return で項目を開き、⌘Return でそのフォルダに表示します。",
+"Shortcut that opens HyperSearch": "HyperSearch を開くショートカット",
+"It works from any app while rustyfiles is running.": "rustyfiles が動いている間、どのアプリからでも使えます。",
+"git config failed": "git config が失敗しました",
+"git config gave an incomplete answer": "git config の応答が不完全でした",
+"A filter in the repository's settings cannot be switched off safely: %@": "リポジトリの設定にあるフィルタを安全にオフにできません：%@"
 }

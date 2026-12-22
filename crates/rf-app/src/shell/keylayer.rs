@@ -657,10 +657,13 @@ fn apply(cx: &mut App, role: Role) {
     let win_search = cx.try_global::<Settings>().is_some_and(|s| s.dock_win_search);
     // (the same chord as a registered hotkey: the hook does not see keys pressed over a program running as administrator)
     crate::snip::set_backup_hotkey(combos, cx);
+    // (Alt+` left to the program in front: issue 4712)
+    let grave_left = cx.try_global::<Settings>().is_some_and(|s| s.dock_switcher_leave_grave);
     let host = cx.global_mut::<KeysHost>();
     host.service.set_combos(combos);
     host.service.set_win_e(win_e);
     host.service.set_task_manager(task_manager);
+    host.service.set_grave_left(grave_left);
     // (the dock stands in for Windows' taskbar, whose Win+1 .. Win+9 then do nothing: issue 91, beside Explorer too)
     host.service.set_digits(role == Role::Dock && win && dock_enabled);
     // (Win+S and Win+Q only when asked for: Windows' search is what they always opened)

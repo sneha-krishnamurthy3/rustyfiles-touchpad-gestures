@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Wat er bij het opstarten opent, openen bij inloggen, op de achtergrond draaien",
 "Which app opens which file": "Welke app welk bestand opent",
 "git could not be started": "git kon niet worden gestart",
-"macOS integration": "macOS-integratie"
+"macOS integration": "macOS-integratie",
+"Open disk images as Finder does": "Schijfkopieën openen zoals de Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Een .dmg opent in een eigen Finder-venster, met zijn achtergrond en indeling (het installatieprogramma van een app, bijvoorbeeld). Uit: de schijf opent hier als een map.",
+"Searching…": "Zoeken…",
+"Nothing found": "Niets gevonden",
+"Services": "Voorzieningen",
+"No files or folders found": "Geen bestanden of mappen gevonden",
+"Search files and folders": "Zoek bestanden en mappen",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Een zoekveld boven welke app er ook vooraan staat: het vindt bestanden en mappen op naam. Return opent het onderdeel, ⌘Return toont het in zijn map.",
+"Shortcut that opens HyperSearch": "Toetscombinatie die HyperSearch opent",
+"It works from any app while rustyfiles is running.": "Werkt vanuit elke app zolang rustyfiles actief is.",
+"git config failed": "git config is mislukt",
+"git config gave an incomplete answer": "git config gaf een onvolledig antwoord",
+"A filter in the repository's settings cannot be switched off safely: %@": "Een filter in de instellingen van de repository kan niet veilig worden uitgeschakeld: %@"
 }

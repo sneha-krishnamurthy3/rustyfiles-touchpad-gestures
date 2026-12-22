@@ -106,6 +106,9 @@ pub struct Shared {
     clip_until: AtomicU64,
     /// Ctrl+Shift+Esc is ours: it opens the HyperTask add-on instead of Windows' Task Manager (a setting, off unless asked for).
     task_manager_on: AtomicBool,
+    /// Alt+` (the key above Tab) is left to the program in front: it does not open the switcher (a setting, off unless asked for;
+    /// issue 4712). An open switcher still steps with it.
+    grave_left: AtomicBool,
     log_only: AtomicBool,
     fullscreen: AtomicBool,
     /// A remote-desktop client is in front (issue 4182): Alt+Tab and the Windows key are the remote computer's.
@@ -145,6 +148,7 @@ impl Shared {
             search_on: AtomicBool::new(false),
             panels_on: AtomicU8::new(0),
             task_manager_on: AtomicBool::new(false),
+            grave_left: AtomicBool::new(false),
             clip_until: AtomicU64::new(0),
             log_only: AtomicBool::new(log_only),
             fullscreen: AtomicBool::new(false),
@@ -297,6 +301,15 @@ impl Shared {
     /// Ctrl+Shift+Esc is to be taken ([`Shared::task_manager_on`]).
     pub fn set_task_manager(&self, on: bool) {
         self.task_manager_on.store(on, Ordering::Relaxed);
+    }
+
+    pub fn grave_left(&self) -> bool {
+        self.grave_left.load(Ordering::Relaxed)
+    }
+
+    /// Alt+` is to be left to the program in front ([`Shared::grave_left`]).
+    pub fn set_grave_left(&self, on: bool) {
+        self.grave_left.store(on, Ordering::Relaxed);
     }
 
     /// Win+A and Win+N are to be taken ([`Shared::panel_on`]).

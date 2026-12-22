@@ -25,7 +25,7 @@ pub use fonts::{personal_fonts, prepare_font};
 
 /// The palette's colours a theme may set, by their names in `theme.toml`.
 pub const COLOR_KEYS: &[&str] = &[
-    "window_bg", "titlebar_bg", "sidebar_bg", "content_bg", "card_bg", "bar_bg", "tile_bg", "tile_hover", "border", "divider", "text",
+    "window_bg", "titlebar_bg", "sidebar_bg", "content_bg", "address_bar_bg", "card_bg", "bar_bg", "tile_bg", "tile_hover", "border", "divider", "text",
     "text_secondary", "text_tertiary", "accent", "accent_text", "hover", "pressed", "selection", "selection_border", "tab_active",
     "danger",
 ];
@@ -215,7 +215,9 @@ pub fn apply(p: &mut Palette) {
     let Some(t) = current() else { return };
     let set = if p.dark { &t.dark } else { &t.light };
     for (k, c) in set {
-        if let Some(slot) = field(p, k) {
+        if k == "address_bar_bg" {
+            p.address_bar_bg = Some(*c);
+        } else if let Some(slot) = field(p, k) {
             *slot = *c;
         }
     }
@@ -350,5 +352,16 @@ accent = \"#4CC3FF\"
         assert_eq!(pick_icon(&icons, false, "txt", false), Some(PathBuf::from("x.svg")), "any other file");
         assert_eq!(pick_icon(&icons, false, "exe", true), None, "a program's own icon stays");
         assert_eq!(pick_icon(&icons, false, "lnk", true), Some(PathBuf::from("lnk.svg")), "unless its extension has a picture");
+    }
+
+    #[test]
+    fn address_bar_bg_parses_and_falls_back_to_content_bg() {
+        let Theme { dark, .. } = parse("[dark]\ncontent_bg = \"#140C1BB3\"\naddress_bar_bg = \"#0C0910\"\n").unwrap();
+        assert!(dark.iter().any(|(k, _)| k == "address_bar_bg"));
+        let mut p = Palette::dark();
+        assert_eq!(p.address_bar_fill(), p.content_bg);
+        let custom = parse_hex("#0C0910").unwrap();
+        p.address_bar_bg = Some(custom);
+        assert_eq!(p.address_bar_fill(), custom);
     }
 }

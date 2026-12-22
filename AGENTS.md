@@ -33,7 +33,8 @@ Short rules for a tool that writes code here (and for the person driving it). Th
   runs inside other programs for Open/Save, `rf-shellguard` watches the Explorer replacement,
   `rf-convert` is the converter's core (pure Rust: what turns into what, and the writing),
   `rf-i18n` the interface languages (`t!`; the English pairs stay in `crates/rf-app/src/i18n_en.rs`
-  and the locale files in `crates/rf-app/locales`). DirectLook runs inside `rustyfiles.exe`
+  and the locale files in `crates/rf-app/locales`), `rf-settings` the settings' values, defaults and file (what a change does
+  in the program stays in rf-app's `settings.rs`). DirectLook runs inside `rustyfiles.exe`
   (`--directlook`); `rf-launcher` builds the small `directlook.exe` that starts it. The
   macOS app (`macos/`, `crates/rf-mac`) is outside the Windows workspace and builds on a Mac only:
   if you change a public type in a shared crate, search `crates/rf-mac` for its uses.

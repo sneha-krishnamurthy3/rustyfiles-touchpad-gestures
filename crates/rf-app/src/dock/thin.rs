@@ -183,6 +183,13 @@ pub fn squeeze(mon: MonId, cx: &App) -> Squeeze {
 }
 
 /// Whether this maximised dock is set to stay thin under the pointer while its icon magnification remains active.
+/// Whether a thin middle island sets its icons close together (`dock_compact_when_thin`). The middle island kept as low as the side
+/// islands (`dock_middle_low`) always does: it never grows, so the room left between its icons for the magnified ones stayed empty
+/// for good (the user, 2026-12-21: "in this mode only, no such gaps between the icons").
+pub fn compact_wanted(s: &Settings) -> bool {
+    s.dock_compact_when_thin || s.dock_middle_low
+}
+
 pub fn keep_thin_on_hover(mon: MonId, cx: &App) -> bool {
     cx.try_global::<ThinHost>().and_then(|h| h.mon(mon).map(|m| m.model.inputs.keep_thin_on_hover)).unwrap_or(false)
 }
@@ -358,11 +365,13 @@ pub fn docks_changed(cx: &mut App) {
 pub fn on_settings(cx: &mut App) {
     let (want_thin, keep_thin_on_hover, want_backdrop, one_bar) = cx.try_global::<Settings>().map_or((false, false, false, false), |s| {
         // (task buttons live in the thin bar: the bar is thin with them whatever the thin-dock switch says)
+        // ("Orta ada yan adalar kadar alçak": the thin dock with a window always on the band, as in the one bar, and no growing under
+        // the pointer)
         (
-            s.dock_thin_when_maximized || titles_wanted(s),
-            s.dock_thin_when_maximized && s.dock_keep_thin_on_hover,
+            s.dock_thin_when_maximized || titles_wanted(s) || s.dock_middle_low,
+            (s.dock_thin_when_maximized && s.dock_keep_thin_on_hover) || s.dock_middle_low,
             s.dock_maximized_backdrop.needs_maximized_watch(s.dock_backdrop_always, s.dock_backdrop_hide_maximized),
-            (s.dock_backdrop_always || s.dock_backdrop_hide_maximized) && s.dock_maximized_backdrop.is_on(),
+            ((s.dock_backdrop_always || s.dock_backdrop_hide_maximized) && s.dock_maximized_backdrop.is_on()) || s.dock_middle_low,
         )
     });
     let want_watch = want_thin || want_backdrop;
@@ -648,7 +657,7 @@ fn popup_grows_thin(keep_thin: bool, app_menu_open: bool, island_menu_open: bool
 }
 
 fn open_anything(cx: &App) -> bool {
-    let keep_thin = cx.try_global::<Settings>().is_some_and(|s| s.dock_thin_when_maximized && s.dock_keep_thin_on_hover);
+    let keep_thin = cx.try_global::<Settings>().is_some_and(|s| (s.dock_thin_when_maximized && s.dock_keep_thin_on_hover) || s.dock_middle_low);
     popup_grows_thin(
         keep_thin,
         super::app_menu::is_open(cx),
@@ -995,6 +1004,10 @@ mod tests {
         let on = Settings { dock_compact_when_thin: true, ..Default::default() };
         let back = Settings::parse_lenient_pub(&toml::to_string_pretty(&on).unwrap()).unwrap();
         assert!(back.dock_compact_when_thin);
+        // the middle island as low as the side islands is always compact; neither switch alone changes the other's value
+        assert!(super::compact_wanted(&Settings { dock_middle_low: true, ..Default::default() }));
+        assert!(super::compact_wanted(&on));
+        assert!(!super::compact_wanted(&Settings::default()));
     }
 
     #[test]

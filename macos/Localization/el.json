@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Τι ανοίγει κατά την εκκίνηση, άνοιγμα κατά τη σύνδεση, εκτέλεση στο παρασκήνιο",
 "Which app opens which file": "Ποια εφαρμογή ανοίγει ποιο αρχείο",
 "git could not be started": "Δεν ήταν δυνατή η εκκίνηση του git",
-"macOS integration": "Ενσωμάτωση με το macOS"
+"macOS integration": "Ενσωμάτωση με το macOS",
+"Open disk images as Finder does": "Άνοιγμα ειδώλων δίσκου όπως στο Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Ένα .dmg ανοίγει στο δικό του παράθυρο Finder, με το φόντο και τη διάταξή του (π.χ. το πρόγραμμα εγκατάστασης μιας εφαρμογής). Ανενεργό: ο δίσκος ανοίγει εδώ σαν φάκελος.",
+"Searching…": "Αναζήτηση…",
+"Nothing found": "Δεν βρέθηκε τίποτα",
+"Services": "Υπηρεσίες",
+"No files or folders found": "Δεν βρέθηκαν αρχεία ή φάκελοι",
+"Search files and folders": "Αναζήτηση αρχείων και φακέλων",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Ένα πεδίο αναζήτησης πάνω από όποια εφαρμογή είναι μπροστά: βρίσκει αρχεία και φακέλους με το όνομα. Το Return ανοίγει το στοιχείο, το ⌘Return το δείχνει στον φάκελό του.",
+"Shortcut that opens HyperSearch": "Συντόμευση που ανοίγει το HyperSearch",
+"It works from any app while rustyfiles is running.": "Λειτουργεί από οποιαδήποτε εφαρμογή όσο τρέχει το rustyfiles.",
+"git config failed": "Το git config απέτυχε",
+"git config gave an incomplete answer": "Το git config έδωσε ελλιπή απάντηση",
+"A filter in the repository's settings cannot be switched off safely: %@": "Ένα φίλτρο στις ρυθμίσεις του αποθετηρίου δεν μπορεί να απενεργοποιηθεί με ασφάλεια: %@"
 }

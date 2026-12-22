@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "អ្វីដែលបើកពេលចាប់ផ្តើម, ការបើកពេលចូល, ការដំណើរការនៅផ្ទៃខាងក្រោយ",
 "Which app opens which file": "កម្មវិធីមួយណាបើកឯកសារមួយណា",
 "git could not be started": "មិនអាចចាប់ផ្តើម git បានទេ",
-"macOS integration": "ការរួមបញ្ចូលជាមួយ macOS"
+"macOS integration": "ការរួមបញ្ចូលជាមួយ macOS",
+"Open disk images as Finder does": "បើក​រូបភាព​ថាស​ដូច Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "ឯកសារ .dmg បើក​ក្នុង​ផ្ទាំង Finder ផ្ទាល់​ខ្លួន ជាមួយ​ផ្ទៃ​ខាងក្រោយ និង​ប្លង់​របស់​វា (ឧ. កម្មវិធី​ដំឡើង​របស់​កម្មវិធី)។ បិទ៖ ថាស​បើក​នៅ​ទីនេះ​ដូច​ថត​មួយ។",
+"Searching…": "កំពុង​ស្វែងរក…",
+"Nothing found": "រក​មិន​ឃើញ​អ្វី​ទេ",
+"Services": "សេវាកម្ម",
+"No files or folders found": "រក​មិន​ឃើញ​ឯកសារ ឬ​ថត​ទេ",
+"Search files and folders": "ស្វែងរក​ឯកសារ និង​ថត",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "ប្រអប់​ស្វែងរក​លើ​កម្មវិធី​ណា​ក៏​ដោយ​ដែល​នៅ​ខាងមុខ៖ វា​រក​ឯកសារ និង​ថត​តាម​ឈ្មោះ។ Return បើក​ធាតុ ⌘Return បង្ហាញ​វា​ក្នុង​ថត​របស់​វា។",
+"Shortcut that opens HyperSearch": "ផ្លូវកាត់​ដែល​បើក HyperSearch",
+"It works from any app while rustyfiles is running.": "វា​ដំណើរការ​ពី​កម្មវិធី​ណា​ក៏​បាន ខណៈ​ដែល rustyfiles កំពុង​ដំណើរការ។",
+"git config failed": "git config បាន​បរាជ័យ",
+"git config gave an incomplete answer": "git config បាន​ផ្ដល់​ចម្លើយ​មិន​ពេញលេញ",
+"A filter in the repository's settings cannot be switched off safely: %@": "មិន​អាច​បិទ​តម្រង​មួយ​ក្នុង​ការកំណត់​របស់​ឃ្លាំង​ដោយ​សុវត្ថិភាព​បាន​ទេ៖ %@"
 }

@@ -229,6 +229,13 @@ pub(crate) fn extract_resource(file: &Path, index: i32, px: u32) -> Option<Bgra>
     r
 }
 
+/// The generic Windows application icon (`IDI_APPLICATION`) that classes get by default. It must not be treated as a window's own
+/// icon, or it beats the program's embedded icon when `WM_GETICON` returns 0 or times out during startup.
+fn is_stock_app_icon(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
+    unsafe { LoadIconW(None, IDI_APPLICATION).is_ok_and(|stock| icon.0 == stock.0) }
+}
+
 /// The icon a window has set itself (or its class has), asked without ever waiting long for a window that does not answer.
 pub(super) fn window_icon(hwnd: isize, px: u32) -> Option<Bgra> {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -237,11 +244,11 @@ pub(super) fn window_icon(hwnd: isize, px: u32) -> Option<Bgra> {
     let ask = |kind: u32| -> Option<HICON> {
         let mut out = 0usize;
         let r = unsafe { SendMessageTimeoutW(h, WM_GETICON, WPARAM(kind as usize), LPARAM(0), SMTO_ABORTIFHUNG | SMTO_BLOCK, 100, Some(&mut out)) };
-        (r.0 != 0 && out != 0).then_some(HICON(out as *mut _))
+        (r.0 != 0 && out != 0).then_some(HICON(out as *mut _)).filter(|&h| !is_stock_app_icon(h))
     };
     let class = |idx| {
         let v = unsafe { GetClassLongPtrW(h, idx) };
-        (v != 0).then_some(HICON(v as *mut _))
+        (v != 0).then_some(HICON(v as *mut _)).filter(|&h| !is_stock_app_icon(h))
     };
     // never destroyed: these belong to the window or its class
     let icon = ask(ICON_BIG).or_else(|| ask(ICON_SMALL2)).or_else(|| class(GCLP_HICON)).or_else(|| class(GCLP_HICONSM))?;
@@ -402,6 +409,15 @@ mod tests {
         // nothing works: an error, not a panic (the dock draws its letter)
         assert!(icon_bgra_chain(&[bad, no_window], 44).is_err());
         assert!(icon_bgra_chain(&[], 44).is_err());
+    }
+
+    #[test]
+    fn stock_app_icon_is_recognized() {
+        use windows::Win32::UI::WindowsAndMessaging::{HICON, IDI_APPLICATION, LoadIconW};
+        let stock = unsafe { LoadIconW(None, IDI_APPLICATION) }.expect("stock IDI_APPLICATION icon");
+        assert!(is_stock_app_icon(stock));
+        assert!(!is_stock_app_icon(HICON::default()));
+        assert!(!is_stock_app_icon(HICON(1 as *mut _)));
     }
 
     #[test]

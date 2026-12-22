@@ -374,7 +374,16 @@ pub fn launch(app: &App) -> anyhow::Result<()> {
         anyhow::bail!("Windows' Run dialog could not be opened");
     }
     let first = match crate::shellfolder::open(&app.parsing()) {
-        Ok(()) => return Ok(()),
+        Ok(()) => {
+            // A packaged app that Windows started ahead of time and kept suspended waits for Explorer to wake it; with no Explorer the
+            // shell's open hands it over and it can stay on its start (likely the cause of Notepad coming up 30-60 s after a click in
+            // Start in shell mode while a .txt opened at once, a Discord report on 1.3.3-beta.1; not reproduced here, where Notepad
+            // was not held). The activation's way already wakes it (`plm`); this does the same after the shell's open.
+            if let Some(family) = crate::plm::family_of_aumid(&app.id) {
+                crate::plm::after_launch(family);
+            }
+            return Ok(());
+        }
         Err(e) => e,
     };
     match launch_directly(app) {

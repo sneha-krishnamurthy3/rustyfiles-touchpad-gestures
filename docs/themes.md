@@ -69,7 +69,7 @@ selection_border = "#88C0D0"
 accent = "#5E81AC"
 ```
 
-The keys: `window_bg`, `titlebar_bg`, `sidebar_bg`, `content_bg`, `card_bg`, `bar_bg`, `tile_bg`,
+The keys: `window_bg`, `titlebar_bg`, `sidebar_bg`, `content_bg`, `address_bar_bg`, `card_bg`, `bar_bg`, `tile_bg`,
 `tile_hover`, `border`, `divider`, `text`, `text_secondary`, `text_tertiary`, `accent`, `accent_text`,
 `hover`, `pressed`, `selection`, `selection_border`, `tab_active`, `danger`.
 

@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Mikä avautuu käynnistyksessä, avaus kirjautuessa, suoritus taustalla",
 "Which app opens which file": "Mikä appi avaa minkäkin tiedoston",
 "git could not be started": "gitiä ei voitu käynnistää",
-"macOS integration": "macOS-integraatio"
+"macOS integration": "macOS-integraatio",
+"Open disk images as Finder does": "Avaa levykuvat kuten Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Levykuva (.dmg) avautuu omaan Finder-ikkunaansa taustakuvineen ja asetteluineen (esimerkiksi apin asennusohjelma). Pois: levy avautuu täällä kansion tavoin.",
+"Searching…": "Haetaan…",
+"Nothing found": "Mitään ei löytynyt",
+"Services": "Palvelut",
+"No files or folders found": "Tiedostoja tai kansioita ei löytynyt",
+"Search files and folders": "Hae tiedostoja ja kansioita",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Hakukenttä edessä olevan apin päällä: se löytää tiedostot ja kansiot nimen perusteella. Rivinvaihto avaa kohteen, ⌘Rivinvaihto näyttää sen kansiossaan.",
+"Shortcut that opens HyperSearch": "Pikanäppäin, joka avaa HyperSearchin",
+"It works from any app while rustyfiles is running.": "Toimii mistä tahansa apista, kun rustyfiles on käynnissä.",
+"git config failed": "git config epäonnistui",
+"git config gave an incomplete answer": "git config antoi vajaan vastauksen",
+"A filter in the repository's settings cannot be switched off safely: %@": "Säilön asetuksissa olevaa suodatinta ei voi kytkeä turvallisesti pois: %@"
 }

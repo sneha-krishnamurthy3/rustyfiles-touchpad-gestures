@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "Apa yang dibuka semasa mula, buka semasa log masuk, berjalan di latar belakang",
 "Which app opens which file": "Apl mana membuka fail mana",
 "git could not be started": "git tidak dapat dimulakan",
-"macOS integration": "Integrasi macOS"
+"macOS integration": "Integrasi macOS",
+"Open disk images as Finder does": "Buka imej cakera seperti Finder",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "Fail .dmg dibuka dalam tetingkap Finder sendiri, dengan latar dan susun aturnya (contohnya pemasang aplikasi). Mati: cakera dibuka di sini seperti folder.",
+"Searching…": "Sedang mencari…",
+"Nothing found": "Tiada apa-apa ditemui",
+"Services": "Perkhidmatan",
+"No files or folders found": "Tiada fail atau folder ditemui",
+"Search files and folders": "Cari fail dan folder",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "Medan carian di atas apa-apa aplikasi yang berada di hadapan: ia mencari fail dan folder mengikut nama. Return membuka item, ⌘Return menunjukkannya dalam foldernya.",
+"Shortcut that opens HyperSearch": "Pintasan yang membuka HyperSearch",
+"It works from any app while rustyfiles is running.": "Ia berfungsi daripada mana-mana aplikasi selagi rustyfiles berjalan.",
+"git config failed": "git config gagal",
+"git config gave an incomplete answer": "git config memberi jawapan yang tidak lengkap",
+"A filter in the repository's settings cannot be switched off safely: %@": "Satu penapis dalam tetapan repositori tidak dapat dimatikan dengan selamat: %@"
 }

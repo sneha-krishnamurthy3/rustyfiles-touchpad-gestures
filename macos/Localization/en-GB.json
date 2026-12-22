@@ -1160,5 +1160,18 @@
 "What opens at start, opening at login, running in the background": "What opens at start, opening at login, running in the background",
 "Which app opens which file": "Which app opens which file",
 "git could not be started": "git could not be started",
-"macOS integration": "macOS integration"
+"macOS integration": "macOS integration",
+"Open disk images as Finder does": "Open disk images as Finder does",
+"A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.": "A .dmg opens in its own Finder window, with its background and layout (an app’s installer, say). Off: the disk opens here like a folder.",
+"Searching…": "Searching…",
+"Nothing found": "Nothing found",
+"Services": "Services",
+"No files or folders found": "No files or folders found",
+"Search files and folders": "Search files and folders",
+"A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.": "A search field over whatever app is in front: it finds files and folders by name. Return opens the item, ⌘Return shows it in its folder.",
+"Shortcut that opens HyperSearch": "Shortcut that opens HyperSearch",
+"It works from any app while rustyfiles is running.": "It works from any app while rustyfiles is running.",
+"git config failed": "git config failed",
+"git config gave an incomplete answer": "git config gave an incomplete answer",
+"A filter in the repository's settings cannot be switched off safely: %@": "A filter in the repository's settings cannot be switched off safely: %@"
 }

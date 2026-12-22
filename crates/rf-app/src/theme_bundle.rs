@@ -1,33 +1,10 @@
 //! A store bundle is data only. Never extract paths supplied by a general-purpose archive.
 use std::{fs, io::Read, path::{Path, PathBuf}};
 use anyhow::{ensure, Result};
-use serde::{Deserialize, Serialize};
-use crate::settings::{self, BackdropPref, MenuMaterial, Settings};
+use serde::Deserialize;
+use crate::settings::{self, Settings};
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub(crate) struct Appearance {
-    background_image: Option<PathBuf>,
-    background_opacity: Option<f32>,
-    backdrop: Option<BackdropPref>,
-    menu_material: Option<MenuMaterial>,
-    accent_active_tab: Option<bool>,
-    accent_address_bar: Option<bool>,
-}
-
-impl Appearance {
-    // Capture only the controls this package owns, leaving other preferences alone.
-    fn apply(self, s: &mut Settings) -> Self {
-        Self {
-            background_image: std::mem::replace(&mut s.background_image, self.background_image),
-            background_opacity: self.background_opacity.map(|v| std::mem::replace(&mut s.background_opacity, v)),
-            backdrop: self.backdrop.map(|v| std::mem::replace(&mut s.backdrop, v)),
-            menu_material: self.menu_material.map(|v| std::mem::replace(&mut s.menu_material, v)),
-            accent_active_tab: self.accent_active_tab.map(|v| std::mem::replace(&mut s.accent_active_tab, v)),
-            accent_address_bar: self.accent_address_bar.map(|v| std::mem::replace(&mut s.accent_address_bar, v)),
-        }
-    }
-}
+pub(crate) use rf_settings::appearance::Appearance;
 
 fn appearance(folder: &Path) -> Result<Option<Appearance>> {
     #[derive(Deserialize)]
@@ -147,6 +124,7 @@ pub(crate) fn install(path: &Path, root: &Path, id: &str, cancelled: &dyn Fn() -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::{BackdropPref, MenuMaterial};
     use crate::themes_market::{install_in, remove_in};
 
     #[test]
